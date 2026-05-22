@@ -1,0 +1,288 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ========================================================
+   光标 · 暗金极简箭头(配液态玻璃风格)
+   ========================================================*/
+:root {
+  /* 默认:经典箭头形,暗金填充 + 亮金描边 + 黑底阴影 · hotspot 在尖端 */
+  --cursor-default: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M 4 3 L 4 19 L 9 14 L 12.5 22 L 15 21 L 11.5 13 L 18 13 Z' fill='%23000' opacity='0.55'/><path d='M 4 3 L 4 19 L 9 14 L 12.5 22 L 15 21 L 11.5 13 L 18 13 Z' fill='%23D4A574' stroke='%23ffe8b0' stroke-width='0.6' stroke-linejoin='round'/></svg>") 4 3, auto;
+
+  /* pointer:同款箭头 + 金光辐射(hover 反馈) */
+  --cursor-pointer: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><defs><radialGradient id='g'><stop offset='0%25' stop-color='%23ffd989' stop-opacity='0.85'/><stop offset='55%25' stop-color='%23ffd989' stop-opacity='0.3'/><stop offset='100%25' stop-color='%23ffd989' stop-opacity='0'/></radialGradient></defs><circle cx='10' cy='12' r='11' fill='url(%23g)'/><path d='M 4 3 L 4 19 L 9 14 L 12.5 22 L 15 21 L 11.5 13 L 18 13 Z' fill='%23000' opacity='0.55'/><path d='M 4 3 L 4 19 L 9 14 L 12.5 22 L 15 21 L 11.5 13 L 18 13 Z' fill='%23E8C490' stroke='%23fff4d4' stroke-width='0.6' stroke-linejoin='round'/></svg>") 4 3, pointer;
+
+  /* text 输入:金 I-beam */
+  --cursor-text: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='28' viewBox='0 0 20 28'><line x1='10' y1='4' x2='10' y2='24' stroke='%23ffd989' stroke-width='2' stroke-linecap='round'/><line x1='6' y1='4' x2='14' y2='4' stroke='%23ffd989' stroke-width='2' stroke-linecap='round'/><line x1='6' y1='24' x2='14' y2='24' stroke='%23ffd989' stroke-width='2' stroke-linecap='round'/></svg>") 10 14, text;
+}
+
+@layer base {
+  html, body {
+    cursor: var(--cursor-default);
+  }
+  a,
+  button,
+  [role="button"],
+  [role="radio"],
+  [role="switch"],
+  label,
+  select,
+  summary,
+  .cursor-pointer {
+    cursor: var(--cursor-pointer);
+  }
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input:not([type]),
+  textarea {
+    cursor: var(--cursor-text);
+  }
+  button:disabled,
+  [disabled],
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+@layer base {
+  :root {
+    /* 暗金液态玻璃 · 配色 */
+    --bg: 32 16% 4%;            /* 深咖近黑 · 微暖底 */
+    --surface: 34 14% 8%;       /* 表面层 */
+    --card: 36 14% 11%;         /* 实体卡(无玻璃时用) */
+    --border: 40 24% 22%;       /* 暗金描边 */
+    --fg: 38 30% 92%;           /* 暖白文字 */
+    --muted: 38 12% 60%;        /* 暗金灰 */
+    --brand: 38 65% 55%;        /* 主品牌色 · 暗金 */
+    --brand-fg: 30 15% 6%;      /* 品牌前景(印在金面上) */
+    --danger: 0 65% 58%;
+    --success: 142 55% 50%;
+    --gold-glow: 40 80% 60%;    /* 高光金,用于 ring / glow */
+    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    background-color: hsl(var(--bg));
+    color: hsl(var(--fg));
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    min-height: 100vh;
+  }
+
+  body {
+    background-color: transparent;
+    color: hsl(var(--fg));
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* 背景层 · 四季风景图 + Ken Burns 缓慢呼吸,固定全屏 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -5%;
+    background-image: url("/bg-seasons.webp");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0.85;
+    z-index: -2;
+    animation: ken-burns 60s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  /* 暗金 vignette overlay · 只压暗顶/底/边角,中间露出图 */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      /* 顶部压暗 · 让 nav 文字读得清 */
+      linear-gradient(
+        180deg,
+        hsla(30, 18%, 3%, 0.7) 0%,
+        hsla(30, 18%, 3%, 0.15) 12%,
+        hsla(30, 18%, 3%, 0) 22%,
+        hsla(30, 18%, 3%, 0) 78%,
+        hsla(30, 18%, 3%, 0.25) 92%,
+        hsla(30, 18%, 3%, 0.55) 100%
+      ),
+      /* 四角暗金晕影 · 营造电影感 */
+      radial-gradient(
+        ellipse 1400px 1000px at 50% 50%,
+        transparent 30%,
+        hsla(30, 30%, 4%, 0.45) 100%
+      );
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* Ken Burns · 慢速 zoom + pan,营造电影感呼吸 */
+  @keyframes ken-burns {
+    0% {
+      transform: scale(1.05) translate(-1.5%, -1%);
+    }
+    50% {
+      transform: scale(1.12) translate(1.5%, 0.8%);
+    }
+    100% {
+      transform: scale(1.05) translate(-1%, 1.5%);
+    }
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: hsl(var(--border) / 0.5);
+  }
+
+  /* 自动给数字/字母用更细字重显得高级 */
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  /* 选中态金色 */
+  ::selection {
+    background: hsl(var(--brand) / 0.35);
+    color: hsl(var(--fg));
+  }
+}
+
+@layer components {
+  /* === 液态玻璃 utilities === */
+
+  /* 标准玻璃面板 */
+  .glass {
+    background:
+      linear-gradient(
+        180deg,
+        hsla(40, 30%, 18%, 0.55) 0%,
+        hsla(30, 20%, 10%, 0.65) 100%
+      );
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid hsla(40, 50%, 70%, 0.08);
+    box-shadow:
+      inset 0 1px 0 hsla(40, 80%, 80%, 0.08),
+      inset 0 0 0 1px hsla(40, 60%, 60%, 0.02),
+      0 12px 32px -8px rgba(0, 0, 0, 0.5),
+      0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+
+  /* 更厚重的玻璃,用于 Inspector / 顶部导航 */
+  .glass-strong {
+    background:
+      linear-gradient(
+        180deg,
+        hsla(36, 22%, 14%, 0.78) 0%,
+        hsla(28, 18%, 8%, 0.82) 100%
+      );
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid hsla(40, 55%, 65%, 0.12);
+    box-shadow:
+      inset 0 1px 0 hsla(40, 80%, 80%, 0.10),
+      0 16px 48px -10px rgba(0, 0, 0, 0.6);
+  }
+
+  /* 内嵌玻璃,适合在 glass 里再套一层 (chip / 表单 row) */
+  .glass-inset {
+    background: hsla(40, 18%, 14%, 0.45);
+    border: 1px solid hsla(40, 40%, 50%, 0.08);
+    box-shadow: inset 0 1px 0 hsla(40, 60%, 70%, 0.04);
+  }
+
+  /* 选中态高亮 · 金光描边 */
+  .glass-selected {
+    background:
+      linear-gradient(
+        180deg,
+        hsla(40, 55%, 28%, 0.55) 0%,
+        hsla(34, 40%, 16%, 0.65) 100%
+      );
+    border-color: hsla(40, 75%, 60%, 0.55);
+    box-shadow:
+      inset 0 1px 0 hsla(40, 90%, 80%, 0.18),
+      0 0 0 1px hsla(40, 70%, 55%, 0.3),
+      0 8px 24px -6px hsla(40, 70%, 30%, 0.4),
+      0 0 20px -4px hsla(40, 80%, 50%, 0.3);
+  }
+
+  /* 主按钮金色高光 */
+  .btn-gold {
+    background:
+      linear-gradient(
+        180deg,
+        hsl(42, 70%, 58%) 0%,
+        hsl(36, 60%, 42%) 100%
+      );
+    color: hsl(var(--brand-fg));
+    border: 1px solid hsla(40, 80%, 70%, 0.5);
+    box-shadow:
+      inset 0 1px 0 hsla(40, 100%, 90%, 0.4),
+      inset 0 -1px 0 hsla(30, 50%, 20%, 0.5),
+      0 6px 20px -4px hsla(40, 70%, 40%, 0.5),
+      0 0 12px -2px hsla(40, 80%, 50%, 0.35);
+    transition: all 0.18s ease;
+  }
+  .btn-gold:hover:not(:disabled) {
+    background:
+      linear-gradient(
+        180deg,
+        hsl(44, 75%, 62%) 0%,
+        hsl(38, 65%, 46%) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 hsla(40, 100%, 90%, 0.5),
+      0 8px 24px -4px hsla(40, 75%, 45%, 0.6),
+      0 0 18px -2px hsla(40, 85%, 55%, 0.45);
+  }
+  .btn-gold:disabled {
+    background: hsla(40, 12%, 20%, 0.6);
+    color: hsl(var(--muted));
+    border-color: hsla(40, 20%, 40%, 0.2);
+    box-shadow: none;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsla(40, 30%, 40%, 0.3);
+    border-radius: 3px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: hsla(40, 50%, 50%, 0.5);
+  }
+
+  /* 文本金光描边 */
+  .text-gold-glow {
+    color: hsl(40, 75%, 70%);
+    text-shadow: 0 0 14px hsla(40, 80%, 50%, 0.4);
+  }
+
+  /* 选中态金色 ✓ · 浮在 chip 右上角,无圆背景 */
+  .gold-check {
+    position: absolute;
+    top: -6px;
+    right: -2px;
+    color: hsl(42, 85%, 65%);
+    filter: drop-shadow(0 0 6px hsla(40, 90%, 55%, 0.85))
+            drop-shadow(0 0 2px hsla(40, 100%, 80%, 0.9));
+    pointer-events: none;
+  }
+}
