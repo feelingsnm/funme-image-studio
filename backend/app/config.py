@@ -1,0 +1,60 @@
+"""配置 · 从 .env 读环境变量,Pydantic Settings 校验
+
+用法:
+    from app.config import settings
+    settings.openai_api_key
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+_BACKEND_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(_BACKEND_ROOT / ".env"),
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    openai_api_key: str = Field(default="", description="litellm 透传给 OpenAI")
+    database_url: str = Field(default="sqlite:///./funme.db")
+    cors_origins: str = Field(default="http://localhost:3000")
+    log_level: str = Field(default="INFO")
+
+    image_model: str = Field(default="gpt-image-1")
+    vision_model: str = Field(default="gpt-4o")
+
+    output_dir: str = Field(default="./output")
+    log_dir: str = Field(default="./logs")
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def output_path(self) -> Path:
+        p = (_BACKEND_ROOT / self.output_dir).resolve()
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    @property
+    def log_path(self) -> Path:
+        p = (_BACKEND_ROOT / self.log_dir).resolve()
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

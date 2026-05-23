@@ -1,22 +1,24 @@
 ﻿/**
- * Mock API · v1 阶段全本地实现
+ * API 层 · v1a 阶段混合实现
  *
- * 函数签名必须与真后端一致 —— 后端 ready 后只换实现,组件零改动:
- *   analyzeReference(file)
- *   generate(req)
- *   getHistory(params)
- *   saveGeneration(req)
- *   toggleFavorite(req)
+ * 函数签名锁定,与真后端 schema 对齐 —— 组件零改动:
+ *   analyzeReference(file)     · 真 fetch → backend /api/reference/analyze
+ *   generate(req)              · 真 fetch → backend /api/generate
+ *   getHistory(params)         · localStorage(v1a),v1b+ 切真后端
+ *   saveGeneration(req)        · localStorage
+ *   toggleFavorite(req)        · localStorage
  *
- * 历史 / 收藏存 localStorage,key = "funme-image-history"
+ * 历史 / 收藏 key = "funme-image-history"。
  */
 
-import { compileSelection } from "./compiler";
+import {
+  analyzeReferenceApi,
+  generateApi,
+} from "./api-client";
 import type {
   AnalyzeReferenceResponse,
   GenerateRequest,
   GenerateResponse,
-  GeneratedImage,
   GetHistoryParams,
   GetHistoryResponse,
   HistoryItem,
@@ -26,70 +28,31 @@ import type {
 } from "./types";
 
 const HISTORY_KEY = "funme-image-history";
-const IMAGE_UNIT_COST_USD = 0.26;
 
 // ============================================================
-// 产品分析 · mock 返回固定 funme 风扇结构,允许用户编辑
+// 参考图分析 · 真 fetch
 // ============================================================
 
-export async function analyzeReference(file: File): Promise<AnalyzeReferenceResponse> {
-  await delay(800); // 模拟网络延迟
-  const imageUrl = await fileToDataUrl(file);
-
-  const referenceLock: ReferenceLock = {
-    referenceType: "product",
-    imageUrl,
-    imageFile: file,
-    productType: "handheld electric fan",
-    colorScheme: ["white", "cream matte"],
-    logoText: "funme",
-    screenText: "100",
-    preservedSubject: [
-      "3-blade propeller head fully visible",
-      "compact handle body",
-      "small LCD on the handle",
-    ],
-    forbiddenChanges: [
-      "no paper fan or folding fan",
-      "no melted or warped logo",
-      "no mirrored LCD digits",
-      "no hidden fan blades",
-    ],
-  };
-
+export async function analyzeReference(
+  file: File
+): Promise<AnalyzeReferenceResponse> {
+  const resp = await analyzeReferenceApi(file);
+  // 后端响应里 imageFile 字段无法 JSON 化,前端把上传的 File 注回 lock,后续生成时一并传走
   return {
-    referenceLock,
-    confidence: 0.72,
+    ...resp,
+    referenceLock: {
+      ...resp.referenceLock,
+      imageFile: file,
+    },
   };
 }
 
 // ============================================================
-// 生成 · v1 mock 返回 N 张占位图,真后端来时替换实现
+// 生成 · 真 fetch
 // ============================================================
 
 export async function generate(req: GenerateRequest): Promise<GenerateResponse> {
-  await delay(1500);
-  const compiled = compileSelection(req.selection);
-  const n = req.selection.advanced.n;
-
-  // 占位图用 picsum,每张换 seed 让用户感觉每张都不同
-  const images: GeneratedImage[] = Array.from({ length: n }, (_, i) => {
-    const seed = Math.floor(Math.random() * 1_000_000);
-    return {
-      url: `https://picsum.photos/seed/${seed}/768/1024`,
-      seed,
-    };
-  });
-
-  return {
-    requestId: cryptoRandomId(),
-    mode: req.mode ?? "generate",
-    compiled,
-    images,
-    costUsd: IMAGE_UNIT_COST_USD * n,
-    elapsedSeconds: 1.5,
-    parentImageId: req.editParentImageId,
-  };
+  return generateApi(req);
 }
 
 // ============================================================
@@ -144,15 +107,6 @@ export async function toggleFavorite(req: ToggleFavoriteRequest): Promise<Histor
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 }
 
 function cryptoRandomId(): string {
