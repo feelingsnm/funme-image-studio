@@ -158,14 +158,16 @@ Remove-Item frontend\tsconfig.tsbuildinfo -Force -ErrorAction SilentlyContinue
 | 前端 9 模块 + UI | ✅ 100% |
 | types.ts 契约 | ✅ 锁定 |
 | compiler.ts 前端预览 | ✅ 跑通 |
-| mock-api.ts localStorage | ✅ 跑通 |
 | DESIGN_SYSTEM.md | ✅ 完整 |
 | PRD.md + decisions.md | ✅ 完整 |
-| **后端 FastAPI** | ❌ Phase 1 起 |
-| **真出图(litellm + Image API)** | ❌ Phase 2 |
-| **参考图分析 + bytes 真传** | ❌ Phase 3 |
+| **后端 FastAPI 骨架** | ✅ Phase 1 (2026-05-23) |
+| **Python semantic_compiler.py** | ✅ Phase 2 · 与前端逐字 diff 通过 (36 tests) |
+| **真出图(litellm + gpt-image-1)** | ✅ Phase 2 · 4 张 15s / 单图 $0.011 |
+| **SQLite + ORM(GenerationRecord)** | ✅ Phase 2 |
+| **History 真接 SQLite + 收藏 toggle** | ✅ Phase 2 |
+| **参考图 GPT-4V 5 类识别 + bytes 真传** | ❌ Phase 3(下一步) |
 | 自定义 px 兜底 | ❌ Phase 4 |
-| v1a 验收 | ❌ Phase 5 |
+| v1a 验收(200 张评分) | ❌ Phase 5 |
 
 详见 `tasks.md`。
 

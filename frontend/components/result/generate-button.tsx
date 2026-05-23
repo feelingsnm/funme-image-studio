@@ -31,13 +31,14 @@ export function GenerateButton() {
         referenceImage: referenceFile,
         referenceImages: refFiles,
       });
+      // 必须先 setResponse,saveGeneration 内部从 store 读 lastResponse.requestId 作 id
+      setResponse(resp);
       const saved = await saveGeneration({
         selection,
         compiled: resp.compiled,
         images: resp.images,
         costUsd: resp.costUsd,
       });
-      setResponse(resp);
       setLastHistoryItemId(saved.id);
       setStatus("ready");
     } catch (err) {

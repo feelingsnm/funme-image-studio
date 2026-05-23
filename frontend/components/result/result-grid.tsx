@@ -1,7 +1,5 @@
 "use client";
-import Image from "next/image";
 import { Download, Maximize2, Star, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useGenerateStore } from "@/lib/store";
@@ -112,7 +110,13 @@ function ResultCard({ url, seed, cssRatio }: ResultCardProps) {
       className="group relative w-full rounded-xl overflow-hidden glass-inset"
       style={{ aspectRatio: cssRatio }}
     >
-      <Image src={url} alt={`结果 ${seed}`} fill className="object-cover" unoptimized />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={url}
+        alt={`结果 ${seed}`}
+        className="absolute inset-0 w-full h-full object-cover"
+        loading="lazy"
+      />
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
           <code className="text-[10px] text-white/80 bg-black/40 px-1.5 py-0.5 rounded">

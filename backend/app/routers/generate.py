@@ -1,65 +1,69 @@
-"""POST /api/generate · mock 版本
+"""POST /api/generate · 真出图(T2.4 替换 mock 版)
 
-行为对齐 frontend/lib/mock-api.ts::generate:
-- multipart:referenceImage(File) + payload(JSON string 包 selection + mode + editParentImageId)
-  也接受额外字段 referenceImages 0..3 张(本 mock 不消费,只接受)
-- 返回 N 张 picsum 占位 + mock CompiledPrompt + 估算 cost
-- Phase 2 会替换为 litellm + OpenAI Image API 真出图(T2.4)
+链路:
+    1. 接 multipart referenceImage(File) + payload(JSON 包 selection + mode)
+    2. compile_selection(selection) → CompiledPrompt
+    3. generate_batch(prompt, n, aspect) → N 张图(asyncio.to_thread 并行)
+    4. 落库 GenerationRecord
+    5. 落 audit log JSON 行
+    6. 返回 GenerateResponse
+
+注意:
+- 参考图 bytes 当前**不传给图像模型**(prompt-only),Phase 3 (T3.2) 才补。
+  这里只把上传图落盘 → reference_image_url 入库(供 Phase 3 取回)
+- edit 模式 v1a 不支持 → raise 422
+- 任一子任务失败 → 整批 raise,不落部分成功记录(对齐 PRD §8.4)
 """
 from __future__ import annotations
 
 import json
 import logging
-import random
 import time
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 
+from app.audit_log import log_event
+from app.config import settings
+from app.db import session_scope
+from app.db_models import GenerationRecord
 from app.exceptions import ApiException
+from app.image_gen import generate_batch
 from app.models import (
-    CompiledPrompt,
-    CompiledSections,
     GeneratedImage,
     GenerateRequestPayload,
     GenerateResponse,
     dump_camel,
 )
+from app.semantic_compiler import compile_selection
 
 logger = logging.getLogger("funme.generate")
 
 router = APIRouter(prefix="/api/generate", tags=["generate"])
 
-# 对齐前端 mock-api.ts
-_IMAGE_UNIT_COST_USD = 0.26
-_MOCK_ELAPSED_SECONDS = 1.5
+_UPLOAD_DIR = "uploads"
+_ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+_MAX_BYTES = 10 * 1024 * 1024
 
 
-def _build_mock_compiled(intent: str) -> CompiledPrompt:
-    """T1.4 mock 版 · T2.1 真 compiler 替换"""
-    final = (
-        f"[mock {intent}] A nearby photographer captures a product-focused commercial moment. "
-        "The featured product is a white cream matte handheld electric fan. "
-        "It must keep these structural features: 3-blade propeller head fully visible, compact handle body."
-    )
-    return CompiledPrompt(
-        finalPrompt=final,
-        templateId=intent,
-        estimatedTokens=180,
-        sections=CompiledSections(
-            intent=f"[mock {intent}] opening",
-            product="The featured product is a handheld electric fan.",
-            moment="",
-            subject="",
-            scene="",
-            cinematic="",
-            copy="",
-            negative="",
-        ),
-        droppedFields=["advanced.backgroundBlur", "advanced.styleStrength"],
-    )
+def _save_reference_bytes(file: UploadFile, raw: bytes) -> str:
+    """落盘到 output/uploads/<uuid>.<ext>,返回相对 URL · v1a 阶段只是存档备用"""
+    ext = Path(file.filename or "").suffix.lower() or ".bin"
+    if ext not in _ALLOWED_EXT:
+        raise ApiException(
+            error="invalid_file_type",
+            message=f"Unsupported file extension: {ext}",
+            status_code=400,
+        )
+    name = f"{uuid.uuid4().hex}{ext}"
+    dest = settings.output_path / _UPLOAD_DIR / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(raw)
+    return f"/output/{_UPLOAD_DIR}/{name}"
 
 
 @router.post("")
@@ -68,56 +72,125 @@ async def generate(
     referenceImage: Annotated[UploadFile, File(...)],
     payload: Annotated[str, Form(...)],
 ) -> JSONResponse:
-    # 1) 解析 payload(JSON 字符串)
+    rid = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:12]}")
+    started_wall = time.perf_counter()
+
+    # 1) 解析 payload
     try:
         payload_obj = json.loads(payload)
     except json.JSONDecodeError as e:
-        raise ApiException(
-            error="invalid_payload",
-            message=f"payload is not valid JSON: {e}",
-            status_code=400,
-        )
+        raise ApiException("invalid_payload", f"payload is not JSON: {e}", 400)
 
     req_payload = GenerateRequestPayload.model_validate(payload_obj)
-    # 2) 接收参考图 bytes(mock 阶段不消费,只校验非空)
+
+    # v1a 期间禁止 edit 模式(对齐 CLAUDE.md / decisions §D11)
+    if req_payload.mode == "edit":
+        raise ApiException(
+            error="not_implemented",
+            message="edit 模式将在 v1b 启用,v1a 期间只支持 generate",
+            status_code=422,
+        )
+
+    # 2) 读上传文件 + 校验
     raw = await referenceImage.read()
     if not raw:
+        raise ApiException("empty_reference_image", "referenceImage 不能为空", 400)
+    if len(raw) > _MAX_BYTES:
         raise ApiException(
-            error="empty_reference_image",
-            message="referenceImage must be a non-empty file",
-            status_code=400,
+            "file_too_large",
+            f"File exceeds {_MAX_BYTES // (1024*1024)} MB limit",
+            413,
+        )
+    reference_url = _save_reference_bytes(referenceImage, raw)
+
+    # 3) Compile → final prompt
+    compiled = compile_selection(req_payload.selection)
+    logger.info(
+        "rid=%s · compiled intent=%s tokens≈%d sections=7",
+        rid, req_payload.selection.intent, compiled.estimated_tokens,
+    )
+
+    # 4) 真出图(N 张并行)
+    sel = req_payload.selection
+    try:
+        batch = await generate_batch(
+            compiled.final_prompt,
+            n=sel.advanced.n,
+            aspect=sel.aspect,
+            quality="low",  # v1a smoke 阶段默认 low 省钱;后续真用可调 medium / auto
+        )
+    except Exception as e:
+        # 任一失败 → 整批回滚,落 audit 错误行
+        log_event({
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "rid": rid,
+            "mode": "generate",
+            "intent": sel.intent,
+            "n": sel.advanced.n,
+            "error": f"{type(e).__name__}: {e}",
+            "elapsed_seconds": round(time.perf_counter() - started_wall, 3),
+        })
+        raise ApiException(
+            error="image_generation_failed",
+            message=f"图像生成失败:{type(e).__name__}: {e}",
+            status_code=502,
         )
 
-    # 3) 构造 N 张占位图 + mock compiled
-    n = req_payload.selection.advanced.n
+    # 5) 构造 GeneratedImage 列表
     images = [
-        GeneratedImage(
-            url=f"https://picsum.photos/seed/{random.randint(0, 1_000_000)}/768/1024",
-            seed=random.randint(0, 1_000_000),
-        )
-        for _ in range(n)
+        GeneratedImage(url=img.url, seed=img.seed)
+        for img in batch.images
     ]
-    compiled = _build_mock_compiled(req_payload.selection.intent)
 
-    # 4) 模拟一点点延迟,让用户看到 loading
-    time.sleep(0.3)
+    # 6) 落库 · record_id 直接用 request_id,前端 lastResponse.requestId 即是 DB 主键,
+    #     toggleFavorite 时能直接拿到正确 id(组件零改动 · D1)
+    record_id = rid
+    record_payload = GenerationRecord(
+        id=record_id,
+        selection_json=dump_camel(sel),
+        compiled_json=dump_camel(compiled),
+        images_json=[img.model_dump(by_alias=True) for img in images],
+        cost_usd=batch.total_cost_usd,
+        elapsed_seconds=batch.elapsed_seconds,
+        model=batch.model,
+        is_favorited=False,
+        reference_image_url=reference_url,
+        parent_image_id=req_payload.edit_parent_image_id,
+        mode=req_payload.mode,
+    )
+    with session_scope() as s:
+        s.add(record_payload)
+        s.flush()
+        created_at = record_payload.created_at
 
-    rid = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:12]}")
+    # 7) Audit log
+    log_event({
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "rid": rid,
+        "record_id": record_id,
+        "mode": req_payload.mode,
+        "intent": sel.intent,
+        "n": sel.advanced.n,
+        "model": batch.model,
+        "size": batch.size,
+        "aspect": sel.aspect,
+        "token_estimate": compiled.estimated_tokens,
+        "cost_usd": round(batch.total_cost_usd, 6),
+        "elapsed_seconds": round(batch.elapsed_seconds, 3),
+        "batch_id": batch.batch_id,
+        "image_urls": [img.url for img in batch.images],
+        "reference_url": reference_url,
+        "final_prompt_head": compiled.final_prompt[:200],
+    })
+
+    # 8) Response
     resp = GenerateResponse(
         requestId=rid,
         mode=req_payload.mode,
         compiled=compiled,
         images=images,
-        costUsd=_IMAGE_UNIT_COST_USD * n,
-        elapsedSeconds=_MOCK_ELAPSED_SECONDS,
+        costUsd=batch.total_cost_usd,
+        elapsedSeconds=batch.elapsed_seconds,
         parentImageId=req_payload.edit_parent_image_id,
-    )
-    logger.info(
-        "mock generate · intent=%s mode=%s n=%d cost=$%.2f reference=%dB",
-        req_payload.selection.intent,
-        req_payload.mode,
-        n,
-        resp.cost_usd,
-        len(raw),
     )
     return JSONResponse(content=dump_camel(resp))

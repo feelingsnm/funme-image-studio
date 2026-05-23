@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Star, ArrowLeft, Clock, Sparkles } from "lucide-react";
 import { TopNav } from "@/components/shell/top-nav";
@@ -57,7 +56,7 @@ export default function HistoryPage() {
                 <span className="text-gold-glow">收藏</span>
               </h1>
               <p className="mt-1.5 text-sm text-muted">
-                本地保存(localStorage)· 每次生成自动归档 · 后端 ready 后将自动迁移
+                每次生成自动归档 · 后端 SQLite 存储 · 点 ⭐ 收藏可置顶
               </p>
               <div className="mt-3 flex items-center gap-3 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5">
@@ -119,7 +118,13 @@ function HistoryCard({
         {item.images.slice(0, 4).map((img, i) => (
           <div key={i} className="relative aspect-square glass-inset p-1">
             <div className="relative h-full w-full">
-              <Image src={img.url} alt={`#${i}`} fill className="object-contain" unoptimized />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={img.url}
+                alt={`#${i}`}
+                className="absolute inset-0 w-full h-full object-contain"
+                loading="lazy"
+              />
             </div>
           </div>
         ))}

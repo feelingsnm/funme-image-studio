@@ -1,0 +1,51 @@
+{
+  "intent": "a dreamy 90s film aesthetic",
+  "productDirection": {
+    "scaleHint": "",
+    "mustSharp": true,
+    "forbidDistortion": true
+  },
+  "referenceLock": {
+    "referenceType": "product",
+    "imageUrl": "blob:fixture",
+    "productType": "handheld electric fan",
+    "colorScheme": [
+      "white",
+      "cream matte"
+    ],
+    "logoText": "funme",
+    "screenText": "100",
+    "preservedSubject": [
+      "3-blade propeller head fully visible",
+      "compact handle body"
+    ],
+    "forbiddenChanges": [
+      "no paper fan or folding fan",
+      "no melted logo"
+    ]
+  },
+  "moment": "actively using the product in a believable way",
+  "subject": {
+    "hasPerson": true,
+    "personType": "a young woman in her 20s"
+  },
+  "scene": {
+    "setting": "indoor",
+    "scenery": []
+  },
+  "cinematic": {
+    "filmGrain": false,
+    "shootingStyle": ""
+  },
+  "copy": {
+    "enabled": false
+  },
+  "aspect": "4:5",
+  "advanced": {
+    "n": 4,
+    "realism": "raw",
+    "backgroundBlur": 60,
+    "styleStrength": 80,
+    "referenceImages": []
+  }
+}

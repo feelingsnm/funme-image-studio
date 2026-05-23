@@ -1,10 +1,13 @@
 """FastAPI 入口 · Funme Image Studio v2 · 后端
 
 挂载顺序:
-    CORS → RequestID → AccessLog → app routes
+    CORS → RequestID → AccessLog → /output static → 3 routers
     + 4 个 exception handler(ApiException / HTTPException / ValidationError / Exception)
 
-T1.4 后挂 3 个 mock router(reference / generate / history)。
+Routers 状态:
+    reference  · mock(固定 funme 风扇)· Phase 3 (T3.1) 接 GPT-4V 真识别
+    generate   · 真出图(litellm + gpt-image-1)+ SQLite + audit log
+    history    · SQLite + favorite toggle
 """
 from __future__ import annotations
 
@@ -16,6 +19,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from app.config import settings
+from app.db import Base, engine
+from app.db_models import GenerationRecord  # noqa: F401 · register ORM
 from app.exceptions import (
     ApiException,
     api_exception_handler,
@@ -38,6 +43,9 @@ def _setup_logging() -> None:
 
 
 _setup_logging()
+
+# DB 表幂等建表(SQLite 本地开发友好)
+Base.metadata.create_all(engine)
 
 
 app = FastAPI(

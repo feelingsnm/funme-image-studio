@@ -1,0 +1,19 @@
+{
+  "finalPrompt": "A nearby photographer captures a product-focused commercial moment with crisp clarity.\n\nThe featured product is a white and cream matte handheld electric fan. It must keep these structural features: 3-blade propeller head fully visible, compact handle body. The \"funme\" wordmark must face the camera, sharp and undistorted. The product's display reads \"100\" in correct, non-mirrored orientation. The product remains the visual hero of the frame, noticeably sharper and more detailed than the surrounding elements. The product must never appear as: no paper fan or folding fan, no melted logo.\n\nActively using the product in a believable way.\n\nA young East Asian woman in her 20s, wearing light summer casual outfit in earth tones, holding the product with a natural relaxed grip.\n\nSet on a busy city street, and in a leafy urban park. Captured in the heat of summer. During Valentine's Day with rose-tinted romantic atmosphere. with a warm street vendor scene in the background\n\nCaptured using 85mm telephoto lens with natural compression, warm golden-hour light with amber rim highlights, shallow depth of field with creamy bokeh, subtle 35mm film grain texture, candid documentary feel with slight framing imperfections, authentic skin texture with visible pores, tiny imperfections and natural sweat sheen.\n\nText overlay in a trendy modern editorial style style: \"Stay Cool, Shine Bright\" placed at the bottom center (color warm white).\n\nAvoid plastic skin, avoid beauty-filter aesthetics, avoid hyper-symmetrical facial structure.",
+  "templateId": "product_hero",
+  "estimatedTokens": 302,
+  "sections": {
+    "intent": "A nearby photographer captures a product-focused commercial moment with crisp clarity.",
+    "product": "The featured product is a white and cream matte handheld electric fan. It must keep these structural features: 3-blade propeller head fully visible, compact handle body. The \"funme\" wordmark must face the camera, sharp and undistorted. The product's display reads \"100\" in correct, non-mirrored orientation. The product remains the visual hero of the frame, noticeably sharper and more detailed than the surrounding elements. The product must never appear as: no paper fan or folding fan, no melted logo.",
+    "moment": "Actively using the product in a believable way.",
+    "subject": "A young East Asian woman in her 20s, wearing light summer casual outfit in earth tones, holding the product with a natural relaxed grip.",
+    "scene": "Set on a busy city street, and in a leafy urban park. Captured in the heat of summer. During Valentine's Day with rose-tinted romantic atmosphere. with a warm street vendor scene in the background",
+    "cinematic": "Captured using 85mm telephoto lens with natural compression, warm golden-hour light with amber rim highlights, shallow depth of field with creamy bokeh, subtle 35mm film grain texture, candid documentary feel with slight framing imperfections, authentic skin texture with visible pores, tiny imperfections and natural sweat sheen.",
+    "copy": "Text overlay in a trendy modern editorial style style: \"Stay Cool, Shine Bright\" placed at the bottom center (color warm white).",
+    "negative": "Avoid plastic skin, avoid beauty-filter aesthetics, avoid hyper-symmetrical facial structure."
+  },
+  "droppedFields": [
+    "advanced.backgroundBlur",
+    "advanced.styleStrength"
+  ]
+}

@@ -1,19 +1,20 @@
 ﻿/**
- * API 层 · v1a 阶段混合实现
+ * API 层 · v1a 阶段全部切真后端(T2.5 完成后)
  *
  * 函数签名锁定,与真后端 schema 对齐 —— 组件零改动:
- *   analyzeReference(file)     · 真 fetch → backend /api/reference/analyze
- *   generate(req)              · 真 fetch → backend /api/generate
- *   getHistory(params)         · localStorage(v1a),v1b+ 切真后端
- *   saveGeneration(req)        · localStorage
- *   toggleFavorite(req)        · localStorage
- *
- * 历史 / 收藏 key = "funme-image-history"。
+ *   analyzeReference(file)     · 真 fetch → POST /api/reference/analyze
+ *   generate(req)              · 真 fetch → POST /api/generate(同步落 SQLite)
+ *   getHistory(params)         · 真 fetch → GET  /api/history
+ *   saveGeneration(req)        · 退化为 noop · 后端 generate router 已自动落库;
+ *                                返回值 id = lastResponse.requestId(= DB record_id)
+ *   toggleFavorite(req)        · 真 fetch → POST /api/history/{id}/favorite
  */
 
 import {
   analyzeReferenceApi,
   generateApi,
+  getHistoryApi,
+  toggleFavoriteApi,
 } from "./api-client";
 import type {
   AnalyzeReferenceResponse,
@@ -22,12 +23,9 @@ import type {
   GetHistoryParams,
   GetHistoryResponse,
   HistoryItem,
-  ReferenceLock,
   SaveGenerationRequest,
   ToggleFavoriteRequest,
 } from "./types";
-
-const HISTORY_KEY = "funme-image-history";
 
 // ============================================================
 // 参考图分析 · 真 fetch
@@ -56,100 +54,46 @@ export async function generate(req: GenerateRequest): Promise<GenerateResponse> 
 }
 
 // ============================================================
-// 历史 · v1 localStorage
+// 历史 · 真 fetch
 // ============================================================
 
 export async function getHistory(
   params: GetHistoryParams = {}
 ): Promise<GetHistoryResponse> {
-  await delay(120);
-  const page = params.page ?? 1;
-  const pageSize = params.pageSize ?? 20;
-  const all = readHistory();
-  const filtered = params.favoritedOnly ? all.filter((i) => i.isFavorited) : all;
-  const start = (page - 1) * pageSize;
-  return {
-    items: filtered.slice(start, start + pageSize),
-    total: filtered.length,
-  };
+  return getHistoryApi(params);
 }
 
+/**
+ * saveGeneration · 退化为 noop
+ *
+ * 后端 generate router 已经在生成时同步落 SQLite,前端不再需要主动 save。
+ * 但调用方(generate-button / result-grid)仍调这个函数 + 用返回的 id 做 toggleFavorite。
+ *
+ * 实现:用 lastResponse.requestId 作为 id 返回(后端 record_id 已统一为 requestId)。
+ * 这样 toggleFavorite 直接拿到 SQLite 主键,组件零改动。
+ */
 export async function saveGeneration(req: SaveGenerationRequest): Promise<HistoryItem> {
-  await delay(80);
-  const item: HistoryItem = {
-    id: cryptoRandomId(),
+  // 从 store 拿最近一次 generate 响应的 requestId(= DB record_id)
+  // 动态 import 避免循环依赖
+  const { useGenerateStore } = await import("./store");
+  const last = useGenerateStore.getState().lastResponse;
+  const id = last?.requestId ?? "";
+  if (!id) {
+    throw new Error("saveGeneration: no lastResponse · 必须先调 generate()");
+  }
+  return {
+    id,
     createdAt: new Date().toISOString(),
-    selection: stripFiles(req.selection),
+    selection: req.selection,
     compiled: req.compiled,
     images: req.images,
     costUsd: req.costUsd,
     isFavorited: false,
   };
-  const all = readHistory();
-  all.unshift(item);
-  writeHistory(all);
-  return item;
 }
 
-export async function toggleFavorite(req: ToggleFavoriteRequest): Promise<HistoryItem> {
-  await delay(60);
-  const all = readHistory();
-  const idx = all.findIndex((i) => i.id === req.id);
-  if (idx < 0) throw new Error(`history item ${req.id} not found`);
-  all[idx] = { ...all[idx], isFavorited: req.favorited };
-  writeHistory(all);
-  return all[idx];
-}
-
-// ============================================================
-// 工具
-// ============================================================
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function cryptoRandomId(): string {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
-function readHistory(): HistoryItem[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(HISTORY_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as HistoryItem[];
-  } catch (err) {
-    console.error("[mock-api] readHistory parse failed:", err);
-    return [];
-  }
-}
-
-function writeHistory(items: HistoryItem[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
-  } catch (err) {
-    console.error("[mock-api] writeHistory failed:", err);
-  }
-}
-
-/** localStorage 不能存 File,落盘前剥掉 */
-function stripFiles<T extends { referenceLock: ReferenceLock; advanced: { referenceImages: unknown[] } }>(
-  sel: T
-): T {
-  return {
-    ...sel,
-    referenceLock: { ...sel.referenceLock, imageFile: undefined },
-    advanced: {
-      ...sel.advanced,
-      referenceImages: (sel.advanced.referenceImages as { file?: File }[]).map((r) => ({
-        ...r,
-        file: undefined,
-      })),
-    },
-  } as T;
+export async function toggleFavorite(
+  req: ToggleFavoriteRequest
+): Promise<HistoryItem> {
+  return toggleFavoriteApi(req);
 }

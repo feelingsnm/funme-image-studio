@@ -25,9 +25,12 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# === 后端运行时产物(留给 Phase 2+) ===
-backend/data.db
-backend/data.db-journal
+# === 后端运行时产物 ===
+# SQLite 全局忽略 · 防 cwd 错位时落到 frontend/ 等地方误提交
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
 backend/output/
 backend/logs/
 backend/*.log

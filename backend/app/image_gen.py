@@ -1,0 +1,236 @@
+"""图像生成 · 接 litellm → OpenAI Image API
+
+T2.2 阶段:**prompt-only**(不传参考图 bytes),Phase 3 才补 bytes 真传。
+v1a 验收硬约束:
+  - 单图成本 ≤ $0.30
+  - 4 张并行墙钟 ≤ 30s
+
+模型可换:Settings.image_model(默认 gpt-image-1)。Compiler 是 provider-agnostic,
+换 Flux Kontext 等只需改本文件 + .env。
+
+关键:gpt-image-1 不支持 seed(我们接收 seed 参数但不传给模型,仅作 audit),
+也不支持 任意 px,只能 1024x1024 / 1024x1536 / 1536x1024 / auto。
+自定义 WxH 在 Phase 4 由 Pillow 中心裁切处理。
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import logging
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import litellm
+
+from app.config import settings
+
+logger = logging.getLogger("funme.image_gen")
+
+
+# ============================================================
+# 数据结构
+# ============================================================
+
+@dataclass
+class ImageResult:
+    """单张图的产出 · 落盘 + 元数据"""
+    file_path: Path
+    file_size: int
+    cost_usd: float
+    # 后端落盘后的 web URL(/output/...,前端拼 API_BASE)
+    url: str
+    # gpt-image-1 不返 seed,这里用 batch_id + index 作可复现标识
+    seed: int
+
+
+@dataclass
+class BatchResult:
+    """一批 N 张图的汇总"""
+    batch_id: str
+    images: list[ImageResult]
+    total_cost_usd: float
+    elapsed_seconds: float
+    model: str
+    size: str
+    prompt: str
+    # 各张图的失败原因(成功时空)
+    errors: list[str] = field(default_factory=list)
+
+
+# ============================================================
+# Aspect → size 映射
+# ============================================================
+
+# gpt-image-1 支持的 size(2025 年文档)
+_SUPPORTED_SIZES = {"1024x1024", "1024x1536", "1536x1024", "auto"}
+
+_ASPECT_TO_SIZE: dict[str, str] = {
+    "1:1": "1024x1024",
+    "9:16": "1024x1536",
+    "2:3": "1024x1536",
+    "4:5": "1024x1536",   # 接近 4:5,Phase 4 Pillow 裁切到精确比例
+    "16:9": "1536x1024",
+    "3:2": "1536x1024",
+}
+
+
+def aspect_to_size(aspect: str) -> str:
+    """前端 aspect 字符串映射到 gpt-image-1 size。
+
+    - 命中 preset → 用对应 size
+    - 自定义 "WxH" → 按横竖比例就近匹配
+    - 兜底 → 1024x1024
+    """
+    if not aspect:
+        return "1024x1024"
+    if aspect in _SUPPORTED_SIZES:
+        return aspect
+    if aspect in _ASPECT_TO_SIZE:
+        return _ASPECT_TO_SIZE[aspect]
+
+    # 自定义 "WxH"
+    if "x" in aspect.lower():
+        try:
+            w_str, h_str = aspect.lower().split("x", 1)
+            w, h = int(w_str), int(h_str)
+            ratio = w / h
+            if ratio > 1.2:
+                return "1536x1024"   # 横
+            if ratio < 0.83:
+                return "1024x1536"   # 竖
+            return "1024x1024"       # 接近方
+        except (ValueError, ZeroDivisionError):
+            pass
+    return "1024x1024"
+
+
+# ============================================================
+# 单张生成
+# ============================================================
+
+def generate_one(
+    prompt: str,
+    *,
+    model: str | None = None,
+    size: str = "1024x1024",
+    quality: str = "auto",
+    seed: int | None = None,
+    timeout: float = 90.0,
+) -> tuple[bytes, float]:
+    """同步调一次图像生成,返回 (png_bytes, cost_usd)。
+
+    seed 参数只作 audit 标记,gpt-image-1 不消费(不返 deterministic seed)。
+    """
+    use_model = model or settings.image_model
+    if size not in _SUPPORTED_SIZES:
+        size = "1024x1024"
+
+    started = time.perf_counter()
+    try:
+        resp = litellm.image_generation(
+            prompt=prompt,
+            model=use_model,
+            n=1,
+            size=size,
+            quality=quality,
+            api_key=settings.openai_api_key,
+            timeout=timeout,
+        )
+    except Exception as e:
+        logger.exception("image_generation failed: %s", e)
+        raise
+
+    # gpt-image-1 总是 b64_json
+    data_items = resp.data or []
+    if not data_items:
+        raise RuntimeError("image_generation returned empty data")
+    b64 = getattr(data_items[0], "b64_json", None) or data_items[0].get("b64_json")  # type: ignore[union-attr]
+    if not b64:
+        raise RuntimeError("image_generation returned no b64_json (got URL? gpt-image-1 不应该走 URL 模式)")
+    raw = base64.b64decode(b64)
+
+    # 成本:litellm hidden_params['response_cost']
+    cost = float(getattr(resp, "_hidden_params", {}).get("response_cost") or 0.0)
+    elapsed = time.perf_counter() - started
+    logger.info(
+        "generate_one · model=%s size=%s elapsed=%.2fs cost=$%.4f bytes=%d",
+        use_model, size, elapsed, cost, len(raw),
+    )
+    return raw, cost
+
+
+# ============================================================
+# 批量并行
+# ============================================================
+
+async def generate_batch(
+    prompt: str,
+    *,
+    n: int = 4,
+    aspect: str = "1:1",
+    quality: str = "auto",
+    model: str | None = None,
+    output_dir: Path | None = None,
+) -> BatchResult:
+    """N 张并行 · asyncio.to_thread 包装同步 litellm 调用。
+
+    任一子任务失败 → 整批 raise(对齐 PRD §8.4 "任一失败整批回滚")。
+    落盘到 output_dir/<batch_id>_<idx>.png。
+    """
+    use_model = model or settings.image_model
+    size = aspect_to_size(aspect)
+    batch_id = f"b_{uuid.uuid4().hex[:10]}"
+    out_root = output_dir or settings.output_path
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    started = time.perf_counter()
+
+    # 并行 N 张
+    tasks = [
+        asyncio.to_thread(
+            generate_one,
+            prompt,
+            model=use_model,
+            size=size,
+            quality=quality,
+        )
+        for _ in range(n)
+    ]
+    # gather + return_exceptions=False:任一失败就抛
+    results = await asyncio.gather(*tasks)
+
+    # 落盘
+    images: list[ImageResult] = []
+    total_cost = 0.0
+    for idx, (raw, cost) in enumerate(results):
+        fname = f"{batch_id}_{idx}.png"
+        fpath = out_root / fname
+        fpath.write_bytes(raw)
+        images.append(
+            ImageResult(
+                file_path=fpath,
+                file_size=len(raw),
+                cost_usd=cost,
+                url=f"/output/{fname}",
+                seed=hash((batch_id, idx)) & 0xFFFFFFFF,
+            )
+        )
+        total_cost += cost
+
+    elapsed = time.perf_counter() - started
+    logger.info(
+        "generate_batch · batch=%s n=%d size=%s model=%s elapsed=%.2fs total=$%.4f",
+        batch_id, n, size, use_model, elapsed, total_cost,
+    )
+    return BatchResult(
+        batch_id=batch_id,
+        images=images,
+        total_cost_usd=total_cost,
+        elapsed_seconds=elapsed,
+        model=use_model,
+        size=size,
+        prompt=prompt,
+    )

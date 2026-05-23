@@ -382,7 +382,7 @@ export interface HistoryItem {
   isFavorited: boolean;
 }
 
-/** GET /api/history · v1 localStorage,v2 真后端 */
+/** GET /api/history · v1a Phase 2 起接 SQLite */
 export interface GetHistoryParams {
   page?: number;
   pageSize?: number;
