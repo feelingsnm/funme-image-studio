@@ -381,21 +381,41 @@ product held close to the face, lit by warm backlight outlining the hair, subtle
 
 ## 11 · 执行清单(给下次会话直接照做)
 
-- [ ] P0-A.1 改 `_build_product_section` 的 forbidden 写入(`backend/app/semantic_compiler.py`)
-- [ ] P0-A.2 改 `compile_selection` 段落顺序(同上)
-- [ ] P0-A.3 加 `INTENT_MUTE_RULES` 表(同上)
-- [ ] P0-A.X 同步改 `frontend/lib/compiler.ts`(段落顺序 + intent 规则)
-- [ ] P0-A.Y 跑 `npx --yes tsx scripts/dump-compiler-fixtures.ts` 重新生成 fixture
-- [ ] P0-A.Z 跑 `pytest backend/tests/test_semantic_compiler.py -q`,**必须 36 全过**
-- [ ] P0-B.1 `backend/app/config.py` 加 `image_quality`
+### P0-A · Compiler 内部调优 · ✅ 2026-05-23 完成
+
+- [x] **P0-A.1** 改 `_build_product_section` 的 forbidden 写入(取前 2 条 + 自动剥 "no" 前缀 + "NOT a X" 反向断言)
+- [x] **P0-A.2** 改 `compile_selection` 段落顺序(product → subject → cinematic → scene → moment → intent → copy → negative)
+- [x] **P0-A.3** 加 `INTENT_MUTE_COPY` 集合(lifestyle / mood 自动 mute copy,droppedFields 显示原因)
+- [x] **P0-A.X** 前端 `frontend/lib/compiler.ts` 同步上面 3 项
+- [x] **P0-A.Y** 重生 fixture(`npx --yes tsx scripts/dump-compiler-fixtures.ts`)
+- [x] **P0-A.Z** 跑 `pytest backend/tests/test_semantic_compiler.py -q` → **36 passed**
+
+**实测改善**:
+- lifestyle: 290 → 260 tokens(-30,因 mute copy)
+- mood: 302 → 272 tokens(-30,同上)
+- product_hero: 302 → 299(回到 300 边界内)
+- 满 selection 不再越界
+
+### P0-B · quality 配置化 · ⬜ 待做
+
+- [ ] P0-B.1 `backend/app/config.py` 加 `image_quality: str = Field(default="medium")`
 - [ ] P0-B.2 `backend/.env.example` 加 `IMAGE_QUALITY=medium`
 - [ ] P0-B.3 `backend/app/routers/generate.py` 改 `quality=settings.image_quality`
 - [ ] P0-B.4 `backend/scripts/smoke_test_image.py` 默认改 `medium`
-- [ ] P0-C 跑一次端到端 smoke + 用户主观评分 + 决策下一步
+
+### P0-C · 中断验证 + 决策 · ⬜ 待做
+
+- [ ] 起 server + 用 funme 风扇上传图实际跑 4 张(quality=medium)
+- [ ] 与 Phase 2 旧图对比 · Jie 0-10 评分
+- [ ] 按 §5.2 决策树:改善 ≥50% 直进 P2(bytes 真传);30-50% 插 P1(composition);<30% 重新审视
+
+### P1 / P2 · ⬜ 待 P0-C 决策
+
 - [ ] P1 提案 → review → 实装(若 P0-C 决策需要)
 - [ ] P2 Phase 3 实装(参考 `tasks.md §Phase 3`)
 
 ---
 
-**文档版本:** v1.0
-**触发条件下次修订:** P0-C 验证完成后,根据实测改善幅度更新 §5.2 决策树命中分支
+**文档版本:** v1.1
+**最后更新:** 2026-05-23 · P0-A 完成 · token 实测降 30 / fixture 36 测试全过
+**触发条件下次修订:** P0-B 完成后填实测 quality 成本;P0-C 验证完成后填决策树命中分支

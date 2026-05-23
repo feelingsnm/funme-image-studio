@@ -125,6 +125,20 @@ UI_ONLY_FIELDS: list[str] = [
 
 
 # ============================================================
+# P0-A.3 · INTENT 导演调度规则
+# ============================================================
+# intent 不只是开场句模板,还是"模块互斥控制器":
+#   lifestyle / mood : 情绪流图,文字叠加破调性 → 强制 mute copy
+#   product_hero     : 产品优先,moment 情绪可能抢戏 → 弱化 moment
+#   ecom_clean       : 已在各 build_xxx 实现(mute subject 和 moment)
+#
+# 这里只配置"mute copy"这种确定性规则。
+# 弱化类(soften)在 build_xxx 里就地处理(更精细,避免在这里堆条件)。
+
+INTENT_MUTE_COPY: set[str] = {"lifestyle", "mood"}
+
+
+# ============================================================
 # 编译主入口
 # ============================================================
 
@@ -147,7 +161,16 @@ def compile_selection(sel: ModuleSelection) -> CompiledPrompt:
     subject_section = "" if not sel.subject.has_person else _build_subject_section(sel)
     scene_section = _build_scene_section(sel)
     cinematic_section = _build_cinematic_section(sel)
-    copy_section = _build_copy_section(sel) if sel.copy.enabled else ""
+
+    # P0-A.3 · intent 互斥:lifestyle / mood 情绪流图自动 mute copy(文字叠加破调性)
+    copy_section = ""
+    if sel.copy.enabled:
+        if intent_id in INTENT_MUTE_COPY:
+            dropped_fields.append(
+                f"copy.* (auto-muted by intent={intent_id} · 情绪流图不适合文字叠加)"
+            )
+        else:
+            copy_section = _build_copy_section(sel)
 
     negs = INTENT_NEGATIVES[intent_id]
     negative_section = ", ".join(negs) + "." if negs else ""
@@ -155,15 +178,19 @@ def compile_selection(sel: ModuleSelection) -> CompiledPrompt:
     if not sel.subject.has_person:
         dropped_fields.append("subject.* (hasPerson=false)")
 
+    # P0-A.2 改动 · 段落顺序重排:主体形态优先吃 attention 头部,intent 改作"染色"最后做
+    # 原顺序:intent → product → moment → subject → scene → cinematic → copy → negative
+    # 新顺序:product → subject → cinematic → scene → moment → intent → copy → negative
+    # 理由:gpt-image-1 对句首 attention 最强,先锁主体形态再做情绪染色,降低变形
     paragraphs = [
-        intent_section,
-        product_section,
-        moment_section,
-        subject_section,
-        scene_section,
-        cinematic_section,
-        copy_section,
-        negative_section,
+        product_section,     # 1. 主体形态 · 最高 attention 优先级
+        subject_section,     # 2. 人物形态(若有)
+        cinematic_section,   # 3. 镜头 / 光线 / 景深 · 视觉骨架
+        scene_section,       # 4. 环境
+        moment_section,      # 5. 瞬间(动作)
+        intent_section,      # 6. 整体气质染色
+        copy_section,        # 7. 文字叠加(若有)
+        negative_section,    # 8. 反向断言(已精简)
     ]
     paragraphs = [p for p in paragraphs if len(p) > 0]
     final_prompt = "\n\n".join(paragraphs)
@@ -235,13 +262,29 @@ def _build_product_section(sel: ModuleSelection, intent_id: GenerateIntentId) ->
     else:
         parts.append(INTENT_PRODUCT_PERSISTENCE[intent_id])
 
-    # 禁止变形(锁死)
+    # 禁止变形 · P0-A.1 改动:gpt-image-1 是 transformer 不是 diffusion,
+    # negative 词会被 attend 到正向语义,反而生成更多"错误对象"。
+    # 修法:最多取前 2 条最致命的,用反向断言("NOT a X")替代否定列表。
+    # 自动剥掉用户输入里的 "no " 前缀,避免拼出 "NOT a no X" 双重否定。
     if rl.forbidden_changes:
-        parts.append(
-            f"The product must never appear as: {', '.join(rl.forbidden_changes)}."
-        )
+        top = [_strip_no_prefix(x) for x in rl.forbidden_changes[:2]]
+        top = [t for t in top if t]
+        if len(top) == 1:
+            parts.append(f"Critical: this is NOT a {top[0]}.")
+        elif len(top) == 2:
+            parts.append(f"Critical: this is NOT a {top[0]} or {top[1]}.")
 
     return " ".join(parts)
+
+
+def _strip_no_prefix(s: str) -> str:
+    """剥掉 forbiddenChanges 条目里常见的 'no '/'avoid '/'never ' 前缀,
+    便于拼进 'NOT a X' 句式不双重否定。"""
+    s = s.strip()
+    for prefix in ("no ", "No ", "NO ", "avoid ", "Avoid ", "never ", "Never "):
+        if s.startswith(prefix):
+            return s[len(prefix):].strip()
+    return s
 
 
 def _build_moment_section(sel: ModuleSelection, _intent_id: GenerateIntentId) -> str:

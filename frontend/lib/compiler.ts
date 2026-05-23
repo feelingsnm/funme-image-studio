@@ -119,6 +119,13 @@ const UI_ONLY_FIELDS = [
   "advanced.styleStrength",
 ] as const;
 
+// P0-A.3 · INTENT 导演调度规则
+// intent 不只是开场句模板,还是"模块互斥控制器":
+//   lifestyle / mood : 情绪流图,文字叠加破调性 → 强制 mute copy
+//   product_hero     : 产品优先,moment 情绪可能抢戏 → 弱化(就地在 build 里处理)
+//   ecom_clean       : 已在 build_subject / build_moment 实现(mute hasPerson=false 时整段)
+const INTENT_MUTE_COPY = new Set<GenerateIntentId>(["lifestyle", "mood"]);
+
 // ============================================================
 // 编译主入口
 // ============================================================
@@ -141,7 +148,19 @@ export function compileSelection(sel: ModuleSelection): CompiledPrompt {
   const subjectSection = !sel.subject.hasPerson ? "" : buildSubjectSection(sel);
   const sceneSection = buildSceneSection(sel);
   const cinematicSection = buildCinematicSection(sel);
-  const copySection = sel.copy.enabled ? buildCopySection(sel) : "";
+
+  // P0-A.3 · intent 互斥:lifestyle / mood 情绪流图自动 mute copy(文字叠加破调性)
+  let copySection = "";
+  if (sel.copy.enabled) {
+    if (INTENT_MUTE_COPY.has(intentId)) {
+      droppedFields.push(
+        `copy.* (auto-muted by intent=${intentId} · 情绪流图不适合文字叠加)`
+      );
+    } else {
+      copySection = buildCopySection(sel);
+    }
+  }
+
   const negs = INTENT_NEGATIVES[intentId];
   const negativeSection = negs.length ? negs.join(", ") + "." : "";
 
@@ -149,15 +168,19 @@ export function compileSelection(sel: ModuleSelection): CompiledPrompt {
     droppedFields.push("subject.* (hasPerson=false)");
   }
 
+  // P0-A.2 改动 · 段落顺序重排:主体形态优先吃 attention 头部,intent 改作"染色"最后做
+  // 原顺序:intent → product → moment → subject → scene → cinematic → copy → negative
+  // 新顺序:product → subject → cinematic → scene → moment → intent → copy → negative
+  // 理由:gpt-image-1 对句首 attention 最强,先锁主体形态再做情绪染色,降低变形
   const paragraphs = [
-    intentSection,
-    productSection,
-    momentSection,
-    subjectSection,
-    sceneSection,
-    cinematicSection,
-    copySection,
-    negativeSection,
+    productSection,     // 1. 主体形态 · 最高 attention 优先级
+    subjectSection,     // 2. 人物形态(若有)
+    cinematicSection,   // 3. 镜头 / 光线 / 景深 · 视觉骨架
+    sceneSection,       // 4. 环境
+    momentSection,      // 5. 瞬间(动作)
+    intentSection,      // 6. 整体气质染色
+    copySection,        // 7. 文字叠加(若有)
+    negativeSection,    // 8. 反向断言(已精简)
   ].filter((s) => s.length > 0);
 
   const finalPrompt = paragraphs.join("\n\n");
@@ -234,14 +257,33 @@ function buildProductSection(sel: ModuleSelection, intentId: GenerateIntentId): 
     parts.push(INTENT_PRODUCT_PERSISTENCE[intentId]);
   }
 
-  // 禁止变形(锁死)
+  // 禁止变形 · P0-A.1 改动:gpt-image-1 是 transformer 不是 diffusion,
+  // negative 词会被 attend 到正向语义,反而生成更多"错误对象"。
+  // 修法:最多取前 2 条最致命的,用反向断言("NOT a X")替代否定列表。
+  // 自动剥掉用户输入里的 "no " 前缀,避免拼出 "NOT a no X" 双重否定。
   if (referenceLock.forbiddenChanges.length) {
-    parts.push(
-      `The product must never appear as: ${referenceLock.forbiddenChanges.join(", ")}.`
-    );
+    const top = referenceLock.forbiddenChanges
+      .slice(0, 2)
+      .map(stripNoPrefix)
+      .filter((s) => s.length > 0);
+    if (top.length === 1) {
+      parts.push(`Critical: this is NOT a ${top[0]}.`);
+    } else if (top.length === 2) {
+      parts.push(`Critical: this is NOT a ${top[0]} or ${top[1]}.`);
+    }
   }
 
   return parts.join(" ");
+}
+
+/** 剥 forbiddenChanges 条目里常见的 "no "/"avoid "/"never " 前缀 */
+function stripNoPrefix(s: string): string {
+  const stripped = s.trim();
+  const prefixes = ["no ", "No ", "NO ", "avoid ", "Avoid ", "never ", "Never "];
+  for (const p of prefixes) {
+    if (stripped.startsWith(p)) return stripped.slice(p.length).trim();
+  }
+  return stripped;
 }
 
 function buildMomentSection(sel: ModuleSelection, _intentId: GenerateIntentId): string {
