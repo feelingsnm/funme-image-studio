@@ -26,6 +26,12 @@ from app.compositor import composite_product, detect_product_bbox
 from app.config import settings
 from app.reference_analyzer import mime_for_ext
 
+# Windows GBK console 打不出部分 Unicode 符号 → 统一 UTF-8 输出,避免 print 崩
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+except Exception:  # noqa: BLE001
+    pass
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="2B 合成真跑:产品 PNG 贴回生成图 logo 区")
@@ -84,9 +90,9 @@ def main() -> int:
         print(f"[CRIT] all   before: {before.scores}")
         print(f"[CRIT] all   after:  {after.scores}")
         if after.scores.get("logo", 0) > before.scores.get("logo", 0):
-            print("[OK]  合成后 logo 分上升 ✔")
+            print("[OK]  composite raised the logo score")
         else:
-            print("[WARN] 合成后 logo 分未上升 —— 检查 bbox 是否贴准 / 姿态是否匹配")
+            print("[WARN] logo score not raised - check bbox accuracy / pose match")
 
     return 0
 
