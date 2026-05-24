@@ -30,9 +30,9 @@ export function LandingGate({ children }: { children: ReactNode }) {
         >
           <AnimatedShaderHero
             trustBadge={{ text: "参考图驱动 · 导演式 AI 出图" }}
-            headline={{ line1: "Funme Image", line2: "Studio" }}
+            headline={{ line1: "Image", line2: "Studio" }}
             subtitle="任意参考图 + 9 个模块,后台压成 ≤300 token 导演指令,稳定出高质量商业图。"
-            primaryCta={{ text: "免费开始", onClick: handleEnter }}
+            primaryCta={{ text: "大干一场", onClick: handleEnter }}
           />
         </div>
       )}
