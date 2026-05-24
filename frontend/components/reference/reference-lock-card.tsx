@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Pencil, X, Plus, RotateCcw, AlertTriangle } from "lucide-react";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,17 @@ export function ReferenceLockCard() {
   const setReferenceLock = useGenerateStore((s) => s.setReferenceLock);
   const resetReferenceLock = useGenerateStore((s) => s.resetReferenceLock);
 
+  // 缩略图优先用本地上传的 File(object URL,秒出),不必等后端原图(可能几 MB)走网络下载
+  const [previewUrl, setPreviewUrl] = useState<string>("");
+  useEffect(() => {
+    if (lock.imageFile instanceof File) {
+      const url = URL.createObjectURL(lock.imageFile);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPreviewUrl(lock.imageUrl);
+  }, [lock.imageFile, lock.imageUrl]);
+
   if (!lock.imageUrl) return null;
 
   const refType: ReferenceType = lock.referenceType ?? "product";
@@ -51,7 +62,7 @@ export function ReferenceLockCard() {
         <div className="relative h-40 w-40 shrink-0 rounded-xl overflow-hidden glass-inset p-1.5">
           <div className="relative h-full w-full">
             <Image
-              src={lock.imageUrl}
+              src={previewUrl || lock.imageUrl}
               alt="参考图"
               fill
               className="object-contain"
