@@ -31,6 +31,9 @@ class Settings(BaseSettings):
 
     image_model: str = Field(default="gpt-image-1")
     vision_model: str = Field(default="gpt-4o")
+    image_quality: str = Field(
+        default="medium", description="gpt-image-1 出图质量 · auto / low / medium / high"
+    )
 
     output_dir: str = Field(default="./output")
     log_dir: str = Field(default="./logs")

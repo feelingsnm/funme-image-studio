@@ -37,7 +37,7 @@ async def main() -> int:
     parser.add_argument("--n", type=int, default=4, help="生成几张(默认 4)")
     parser.add_argument("--prompt", default=DEFAULT_PROMPT)
     parser.add_argument("--aspect", default="1:1")
-    parser.add_argument("--quality", default="low", help="auto / low / medium / high(测试用 low 省钱)")
+    parser.add_argument("--quality", default="medium", help="auto / low / medium / high(P0-B 起默认 medium)")
     args = parser.parse_args()
 
     print(f"[INFO] model={settings.image_model} n={args.n} aspect={args.aspect} quality={args.quality}")

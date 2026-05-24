@@ -117,7 +117,7 @@ async def generate(
             compiled.final_prompt,
             n=sel.advanced.n,
             aspect=sel.aspect,
-            quality="low",  # v1a smoke 阶段默认 low 省钱;后续真用可调 medium / auto
+            quality=settings.image_quality,  # P0-B · 配置化(默认 medium),env IMAGE_QUALITY 可覆盖
         )
     except Exception as e:
         # 任一失败 → 整批回滚,落 audit 错误行
