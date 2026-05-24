@@ -60,6 +60,8 @@ def test_with_reference_routes_to_image_edit(spy_litellm):
     assert img_arg.read() == b"rawbytes"
     assert spy_litellm["edit"]["prompt"] == "a prompt"
     assert spy_litellm["edit"]["quality"] == "medium"
+    # input_fidelity 默认 high(保住 logo/人脸的关键),必须透传给 image_edit
+    assert spy_litellm["edit"]["input_fidelity"] == "high"
     assert raw == _FAKE_PNG
     assert cost == 0.042
 

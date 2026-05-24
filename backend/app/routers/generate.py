@@ -148,6 +148,7 @@ async def generate(
             aspect=sel.aspect,
             quality=settings.image_quality,  # P0-B · 配置化(默认 medium),env IMAGE_QUALITY 可覆盖
             reference_images=ref_files,  # T3.2 · 参考图 bytes 真传 → image_edit 主体不变形
+            input_fidelity=settings.image_input_fidelity,  # high 保住 logo/人脸(env IMAGE_INPUT_FIDELITY)
         )
     except Exception as e:
         # 任一失败 → 整批回滚,落 audit 错误行

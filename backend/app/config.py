@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     image_quality: str = Field(
         default="medium", description="gpt-image-1 出图质量 · auto / low / medium / high"
     )
+    image_input_fidelity: str = Field(
+        default="high",
+        description="gpt-image-1 edit 输入保真度 · low / high · high 保住 logo/人脸细节但更贵(~6x)",
+    )
 
     output_dir: str = Field(default="./output")
     log_dir: str = Field(default="./logs")

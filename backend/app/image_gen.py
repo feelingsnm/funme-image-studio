@@ -125,6 +125,7 @@ def generate_one(
     seed: int | None = None,
     timeout: float = 90.0,
     reference_images: list[ReferenceFile] | None = None,
+    input_fidelity: str = "high",
 ) -> tuple[bytes, float]:
     """同步调一次图像生成,返回 (png_bytes, cost_usd)。
 
@@ -157,6 +158,7 @@ def generate_one(
                 n=1,
                 size=size,
                 quality=quality,
+                input_fidelity=input_fidelity,  # high 保住 logo/人脸,是"主体不变形"的关键
                 api_key=settings.openai_api_key,
                 timeout=timeout,
             )
@@ -206,6 +208,7 @@ async def generate_batch(
     model: str | None = None,
     output_dir: Path | None = None,
     reference_images: list[ReferenceFile] | None = None,
+    input_fidelity: str = "high",
 ) -> BatchResult:
     """N 张并行 · asyncio.to_thread 包装同步 litellm 调用。
 
@@ -230,6 +233,7 @@ async def generate_batch(
             size=size,
             quality=quality,
             reference_images=reference_images,
+            input_fidelity=input_fidelity,
         )
         for _ in range(n)
     ]
