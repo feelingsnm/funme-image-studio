@@ -18,6 +18,26 @@ Phase 3b 烧了真钱跑出三条结论(数据见 `PHASE3B_VERIFICATION.md`):
 
 ---
 
+## ⚡ 0.5 头号线索(2026-05-24 晚发现)· 可能一步解决:换模型
+
+读 OpenAI 官方 `images-vision` 文档发现:现在有更新的图像模型梯队,litellm 1.85.1 **已全部支持**:
+
+- `gpt-image-2`(`gpt-image-2-2026-04-21`,最新)/ `gpt-image-1.5`(`2025-12-16`)/ `gpt-image-1`(**我们在用的旧的**)/ `gpt-image-1-mini`
+- 还有别名 **`chatgpt-image-latest`** —— 极可能就是 ChatGPT web 端用的模型。
+- 关键:**gpt-image-2 自动以 high fidelity 处理每一张输入图**(API 不让调,默认全高保真)→ 产品 / logo / 文字一致性应远强于 gpt-image-1。
+
+**推断:图一(我们 · gpt-image-1)vs 图二(ChatGPT web)产品保真差一个量级,最可能的根因就是「模型版本差」** —— web 用新模型,我们 `.env` 还配着 2025 年的 gpt-image-1。我们怎么调 prompt 都追不上,是因为撞的是旧模型上限。**用户确认图二是 ChatGPT web 端出的 = 同厂模型,更印证只是版本差。**
+
+**这条线索比下面的「正面约束 / prompt-rewrite / 选最佳」优先级都高 —— 可能一步解决,明天先验证它。**
+
+今晚已备好(未跑):
+- `backend/scripts/smoke_model_compare.py` · 同 prompt + 同产品图,只换 model 单变量对比(已处理 gpt-image-2 不接受 `input_fidelity` 的差异:`_accepts_input_fidelity`)
+- `backend/output/festival_prompt.txt` · 用户实测崩的那套「音乐节夜景」氛围 prompt
+- 对比产品图:`backend/output/uploads/4a28006d037d46ca99b804f6a2b26dd4.png`(图一同款)
+- 价格:gpt-image-2 / 1.5 与 gpt-image-1 同量级(单图约 $0.2–0.4,不爆炸)
+
+---
+
 ## 1. 关键资产(今天已就绪,明天直接用)
 
 | 资产 | 用途 |
@@ -31,6 +51,16 @@ Phase 3b 烧了真钱跑出三条结论(数据见 `PHASE3B_VERIFICATION.md`):
 ---
 
 ## 2. 任务清单
+
+### T3c.0 · 【最高优先 · 明天第一锤】模型升级验证
+- 跑:`scripts/smoke_model_compare.py output/uploads/4a28006d037d46ca99b804f6a2b26dd4.png --prompt-file output/festival_prompt.txt --models gpt-image-1,gpt-image-2`(可加 `gpt-image-1.5`)
+- 看 gpt-image-2 的产品保真(logo / geometry / colors)是否大幅超过 gpt-image-1、逼近图二。
+- **若是 → 切模型(改动很小):**
+  - `Settings.image_model` 默认改 `gpt-image-2`(或 `gpt-image-1.5` 看性价比)
+  - `image_gen.py` 处理 `input_fidelity`:gpt-image-2 / 1.5 **不接受**该参数,只 gpt-image-1 / mini 传(逻辑见脚本 `_accepts_input_fidelity`)
+  - 成本重新标定 + 回写 PRD/CLAUDE 约束(走 decisions 流程)
+  - 真跑确认端到端 `POST /api/generate` 用新模型出图
+- **若 gpt-image-2 也不行 → 再回落到下面 T3c.1~T3c.4 的 prompt / 选最佳路线。**
 
 ### T3c.1 · 把正面约束固化进 compiler(**走严格工作流**)
 - 当 `referenceType=product` 时,compiler 输出加入「产品正面 / 居中 / 竖直 / 完整朝镜头」导演约束。
