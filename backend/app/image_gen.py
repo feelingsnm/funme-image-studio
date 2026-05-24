@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import logging
 import time
 import uuid
@@ -142,8 +143,15 @@ def generate_one(
     started = time.perf_counter()
     try:
         if reference_images:
+            # litellm image_edit 对 image 参数调 .read(),需 file-like 而非 tuple。
+            # 每次调用现做 fresh BytesIO(并行 N 张不能共享指针),.name 供推断格式。
+            files: list[io.BytesIO] = []
+            for fname, data, _mime in reference_images:
+                bio = io.BytesIO(data)
+                bio.name = fname
+                files.append(bio)
             resp = litellm.image_edit(
-                image=list(reference_images),
+                image=files[0] if len(files) == 1 else files,
                 prompt=prompt,
                 model=use_model,
                 n=1,

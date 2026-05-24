@@ -52,12 +52,32 @@ def test_with_reference_routes_to_image_edit(spy_litellm):
     raw, cost = generate_one("a prompt", reference_images=refs, quality="medium", size="1024x1024")
 
     assert "edit" in spy_litellm and "gen" not in spy_litellm
-    # 参考图 bytes 作 image 参数(list 形式)真传
-    assert spy_litellm["edit"]["image"] == refs
+    # 单图 → 单个 file-like(BytesIO),litellm image_edit 要求有 .read();.name 供推断格式
+    img_arg = spy_litellm["edit"]["image"]
+    assert hasattr(img_arg, "read"), "image 必须是 file-like,不能是 tuple(否则 litellm 报 no attribute read)"
+    assert img_arg.name == "reference.png"
+    img_arg.seek(0)
+    assert img_arg.read() == b"rawbytes"
     assert spy_litellm["edit"]["prompt"] == "a prompt"
     assert spy_litellm["edit"]["quality"] == "medium"
     assert raw == _FAKE_PNG
     assert cost == 0.042
+
+
+def test_multiple_references_pass_as_list(spy_litellm):
+    refs = [
+        ("main.png", b"main", "image/png"),
+        ("extra.jpg", b"extra", "image/jpeg"),
+    ]
+    generate_one("p", reference_images=refs)
+
+    img_arg = spy_litellm["edit"]["image"]
+    # 多图 → list[file-like],按顺序保留
+    assert isinstance(img_arg, list) and len(img_arg) == 2
+    assert [f.name for f in img_arg] == ["main.png", "extra.jpg"]
+    for f, (_n, data, _m) in zip(img_arg, refs):
+        f.seek(0)
+        assert f.read() == data
 
 
 def test_without_reference_falls_back_to_generation(spy_litellm):
