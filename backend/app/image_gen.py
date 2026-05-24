@@ -111,6 +111,10 @@ def aspect_to_size(aspect: str) -> str:
 # 单张生成
 # ============================================================
 
+# 参考图条目 · (filename, bytes, mime) tuple,跨线程安全(bytes 不可变)
+ReferenceFile = tuple[str, bytes, str]
+
+
 def generate_one(
     prompt: str,
     *,
@@ -119,8 +123,14 @@ def generate_one(
     quality: str = "auto",
     seed: int | None = None,
     timeout: float = 90.0,
+    reference_images: list[ReferenceFile] | None = None,
 ) -> tuple[bytes, float]:
     """同步调一次图像生成,返回 (png_bytes, cost_usd)。
+
+    - reference_images 非空 → 走 image_edit(image-to-image,参考图 bytes 真传),
+      这是 Phase 3 "主体不变形" 的关键:gpt-image-1 edit 端点以输入图为底重绘,
+      而非纯 text-to-image 凭空生成(对齐 decisions §D2 "参考图必须真传 bytes")。
+    - reference_images 为空 → 回退 image_generation(text-to-image),仅供无参考图测试。
 
     seed 参数只作 audit 标记,gpt-image-1 不消费(不返 deterministic seed)。
     """
@@ -128,36 +138,49 @@ def generate_one(
     if size not in _SUPPORTED_SIZES:
         size = "1024x1024"
 
+    mode = "edit" if reference_images else "gen"
     started = time.perf_counter()
     try:
-        resp = litellm.image_generation(
-            prompt=prompt,
-            model=use_model,
-            n=1,
-            size=size,
-            quality=quality,
-            api_key=settings.openai_api_key,
-            timeout=timeout,
-        )
+        if reference_images:
+            resp = litellm.image_edit(
+                image=list(reference_images),
+                prompt=prompt,
+                model=use_model,
+                n=1,
+                size=size,
+                quality=quality,
+                api_key=settings.openai_api_key,
+                timeout=timeout,
+            )
+        else:
+            resp = litellm.image_generation(
+                prompt=prompt,
+                model=use_model,
+                n=1,
+                size=size,
+                quality=quality,
+                api_key=settings.openai_api_key,
+                timeout=timeout,
+            )
     except Exception as e:
-        logger.exception("image_generation failed: %s", e)
+        logger.exception("image_%s failed: %s", mode, e)
         raise
 
     # gpt-image-1 总是 b64_json
     data_items = resp.data or []
     if not data_items:
-        raise RuntimeError("image_generation returned empty data")
+        raise RuntimeError(f"image_{mode} returned empty data")
     b64 = getattr(data_items[0], "b64_json", None) or data_items[0].get("b64_json")  # type: ignore[union-attr]
     if not b64:
-        raise RuntimeError("image_generation returned no b64_json (got URL? gpt-image-1 不应该走 URL 模式)")
+        raise RuntimeError(f"image_{mode} returned no b64_json (got URL? gpt-image-1 不应该走 URL 模式)")
     raw = base64.b64decode(b64)
 
     # 成本:litellm hidden_params['response_cost']
     cost = float(getattr(resp, "_hidden_params", {}).get("response_cost") or 0.0)
     elapsed = time.perf_counter() - started
     logger.info(
-        "generate_one · model=%s size=%s elapsed=%.2fs cost=$%.4f bytes=%d",
-        use_model, size, elapsed, cost, len(raw),
+        "generate_one · mode=%s model=%s size=%s refs=%d elapsed=%.2fs cost=$%.4f bytes=%d",
+        mode, use_model, size, len(reference_images or []), elapsed, cost, len(raw),
     )
     return raw, cost
 
@@ -174,9 +197,11 @@ async def generate_batch(
     quality: str = "auto",
     model: str | None = None,
     output_dir: Path | None = None,
+    reference_images: list[ReferenceFile] | None = None,
 ) -> BatchResult:
     """N 张并行 · asyncio.to_thread 包装同步 litellm 调用。
 
+    reference_images 非空 → N 张都以同一组参考图为底走 image_edit(主体不变形)。
     任一子任务失败 → 整批 raise(对齐 PRD §8.4 "任一失败整批回滚")。
     落盘到 output_dir/<batch_id>_<idx>.png。
     """
@@ -188,7 +213,7 @@ async def generate_batch(
 
     started = time.perf_counter()
 
-    # 并行 N 张
+    # 并行 N 张 · 每张都传同一组参考图(bytes 不可变,线程安全)
     tasks = [
         asyncio.to_thread(
             generate_one,
@@ -196,6 +221,7 @@ async def generate_batch(
             model=use_model,
             size=size,
             quality=quality,
+            reference_images=reference_images,
         )
         for _ in range(n)
     ]

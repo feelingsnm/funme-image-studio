@@ -32,13 +32,14 @@ from app.config import settings
 from app.db import session_scope
 from app.db_models import GenerationRecord
 from app.exceptions import ApiException
-from app.image_gen import generate_batch
+from app.image_gen import ReferenceFile, generate_batch
 from app.models import (
     GeneratedImage,
     GenerateRequestPayload,
     GenerateResponse,
     dump_camel,
 )
+from app.reference_analyzer import mime_for_ext
 from app.semantic_compiler import compile_selection
 
 logger = logging.getLogger("funme.generate")
@@ -50,8 +51,11 @@ _ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 _MAX_BYTES = 10 * 1024 * 1024
 
 
-def _save_reference_bytes(file: UploadFile, raw: bytes) -> str:
-    """落盘到 output/uploads/<uuid>.<ext>,返回相对 URL · v1a 阶段只是存档备用"""
+def _save_reference_bytes(file: UploadFile, raw: bytes) -> tuple[str, str]:
+    """落盘到 output/uploads/<uuid>.<ext>,返回 (相对 URL, ext)。
+
+    ext 供调用方推断 MIME 并构造参考图 bytes tuple(Phase 3 真传给图像模型)。
+    """
     ext = Path(file.filename or "").suffix.lower() or ".bin"
     if ext not in _ALLOWED_EXT:
         raise ApiException(
@@ -63,7 +67,7 @@ def _save_reference_bytes(file: UploadFile, raw: bytes) -> str:
     dest = settings.output_path / _UPLOAD_DIR / name
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(raw)
-    return f"/output/{_UPLOAD_DIR}/{name}"
+    return f"/output/{_UPLOAD_DIR}/{name}", ext
 
 
 @router.post("")
@@ -71,6 +75,7 @@ async def generate(
     request: Request,
     referenceImage: Annotated[UploadFile, File(...)],
     payload: Annotated[str, Form(...)],
+    referenceImages: Annotated[list[UploadFile] | None, File()] = None,
 ) -> JSONResponse:
     rid = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex[:12]}")
     started_wall = time.perf_counter()
@@ -101,7 +106,31 @@ async def generate(
             f"File exceeds {_MAX_BYTES // (1024*1024)} MB limit",
             413,
         )
-    reference_url = _save_reference_bytes(referenceImage, raw)
+    reference_url, main_ext = _save_reference_bytes(referenceImage, raw)
+
+    # 2b) 构造参考图 bytes tuple 列表(主图 + 可选额外图)· Phase 3 真传给图像模型
+    #     主图必传(generate 永远是参考图驱动);额外图按上传顺序追加。
+    ref_files: list[ReferenceFile] = [
+        (f"reference{main_ext}", raw, mime_for_ext(main_ext))
+    ]
+    for extra in referenceImages or []:
+        extra_raw = await extra.read()
+        if not extra_raw:
+            continue
+        if len(extra_raw) > _MAX_BYTES:
+            raise ApiException(
+                "file_too_large",
+                f"Extra reference exceeds {_MAX_BYTES // (1024*1024)} MB limit",
+                413,
+            )
+        extra_ext = Path(extra.filename or "").suffix.lower()
+        if extra_ext not in _ALLOWED_EXT:
+            raise ApiException(
+                "invalid_file_type",
+                f"Unsupported extra reference type: {extra_ext or '(none)'}",
+                400,
+            )
+        ref_files.append((f"reference{extra_ext}", extra_raw, mime_for_ext(extra_ext)))
 
     # 3) Compile → final prompt
     compiled = compile_selection(req_payload.selection)
@@ -118,6 +147,7 @@ async def generate(
             n=sel.advanced.n,
             aspect=sel.aspect,
             quality=settings.image_quality,  # P0-B · 配置化(默认 medium),env IMAGE_QUALITY 可覆盖
+            reference_images=ref_files,  # T3.2 · 参考图 bytes 真传 → image_edit 主体不变形
         )
     except Exception as e:
         # 任一失败 → 整批回滚,落 audit 错误行
@@ -180,6 +210,8 @@ async def generate(
         "batch_id": batch.batch_id,
         "image_urls": [img.url for img in batch.images],
         "reference_url": reference_url,
+        "image_mode": "edit",  # T3.2 起 generate 永远走 image_edit(参考图 bytes 真传)
+        "reference_count": len(ref_files),
         "final_prompt_head": compiled.final_prompt[:200],
     })
 
