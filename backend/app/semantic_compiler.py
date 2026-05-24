@@ -218,33 +218,91 @@ def compile_selection(sel: ModuleSelection) -> CompiledPrompt:
 # ============================================================
 
 def _build_product_section(sel: ModuleSelection, intent_id: GenerateIntentId) -> str:
+    """主体形态段 · 历史名 "product",按 reference_type 切换语义(对齐 frontend compiler.ts)。
+
+    段头随 5 类切换;表达方向 / 占比 / 禁止变形 5 类通用(decisions §D2c)。
+    **必须与 buildProductSection 逐字一致**(test_semantic_compiler 逐字 diff 守门)。
+    """
     rl = sel.reference_lock
     pd = sel.product_direction
     parts: list[str] = []
+    ref_type = rl.reference_type or "product"
 
-    product_noun = rl.product_type or "the product"
-    colors = " and ".join(rl.color_scheme)
-
-    if colors:
-        parts.append(f"The featured product is a {colors} {product_noun}.")
+    # === 主体描述头(按 referenceType 切换语义) ===
+    if ref_type == "product":
+        product_noun = rl.product_type or "the product"
+        colors = " and ".join(rl.color_scheme)
+        if colors:
+            parts.append(f"The featured product is a {colors} {product_noun}.")
+        else:
+            parts.append(f"The featured product is a {product_noun}.")
+        if rl.preserved_subject:
+            parts.append(
+                f"It must keep these structural features: {', '.join(rl.preserved_subject)}."
+            )
+        if rl.logo_text:
+            parts.append(
+                f'The "{rl.logo_text}" wordmark must face the camera, sharp and undistorted.'
+            )
+        if rl.screen_text:
+            parts.append(
+                f'The product\'s display reads "{rl.screen_text}" in correct, non-mirrored orientation.'
+            )
+    elif ref_type == "scene":
+        parts.append(
+            f"The reference scene shows {rl.scene_type or 'a styled reference environment'}."
+        )
+        if rl.lighting_mood:
+            parts.append(f"Lighting mood: {rl.lighting_mood}.")
+        if rl.color_palette:
+            parts.append(f"Color palette: {' and '.join(rl.color_palette)}.")
+        if rl.style_hint:
+            parts.append(f"Style reference: {rl.style_hint}.")
+        if rl.preserved_subject:
+            parts.append(
+                f"It must keep these elements: {', '.join(rl.preserved_subject)}."
+            )
+    elif ref_type == "portrait":
+        parts.append(
+            f"The reference portrait shows {rl.subject_type or 'the original person'}."
+        )
+        if rl.age_range:
+            parts.append(f"Age range: {rl.age_range}.")
+        if rl.gender:
+            parts.append(f"Gender presentation: {rl.gender}.")
+        if rl.outfit:
+            parts.append(f"Outfit: {rl.outfit}.")
+        if rl.key_features:
+            parts.append(f"Key features to preserve: {', '.join(rl.key_features)}.")
+        if rl.preserved_subject:
+            parts.append(
+                f"It must keep these features: {', '.join(rl.preserved_subject)}."
+            )
+    elif ref_type == "vintage_photo":
+        parts.append(
+            f"The reference is a vintage photo of {rl.freeform_description or 'the original subject'}."
+        )
+        if rl.era:
+            parts.append(f"Photo era: {rl.era}.")
+        if rl.damage_type:
+            parts.append(f"Visible damage: {', '.join(rl.damage_type)}.")
+        if rl.restoration_hints:
+            parts.append(f"Restoration direction: {rl.restoration_hints}.")
+        if rl.preserved_subject:
+            parts.append(
+                f"It must keep these elements: {', '.join(rl.preserved_subject)}."
+            )
     else:
-        parts.append(f"The featured product is a {product_noun}.")
-
-    if rl.preserved_subject:
+        # other · 兜底走自由描述
         parts.append(
-            f"It must keep these structural features: {', '.join(rl.preserved_subject)}."
+            f"The reference image shows {rl.freeform_description or 'the uploaded subject'}."
         )
+        if rl.preserved_subject:
+            parts.append(
+                f"It must keep these elements: {', '.join(rl.preserved_subject)}."
+            )
 
-    if rl.logo_text:
-        parts.append(
-            f'The "{rl.logo_text}" wordmark must face the camera, sharp and undistorted.'
-        )
-
-    if rl.screen_text:
-        parts.append(
-            f'The product\'s display reads "{rl.screen_text}" in correct, non-mirrored orientation.'
-        )
-
+    # === 表达方向(productDirection · 5 类通用,§D2c) ===
     if pd.highlight_feature:
         parts.append(f"Highlight: {pd.highlight_feature}.")
 
@@ -255,12 +313,15 @@ def _build_product_section(sel: ModuleSelection, intent_id: GenerateIntentId) ->
     if pd.custom_text:
         parts.append(f"Additional direction: {pd.custom_text}.")
 
-    # 产品占比 · 用户填了就用原文,否则走 intent 默认 persistence
+    # 主体占比 · product 未填走 intent 默认 persistence,其它类型未填则不强加产品占比
     scale_hint = (pd.scale_hint or "").strip()
-    if scale_hint:
-        parts.append(f"Product presence: {scale_hint}.")
-    else:
-        parts.append(INTENT_PRODUCT_PERSISTENCE[intent_id])
+    if ref_type == "product":
+        if scale_hint:
+            parts.append(f"Product presence: {scale_hint}.")
+        else:
+            parts.append(INTENT_PRODUCT_PERSISTENCE[intent_id])
+    elif scale_hint:
+        parts.append(f"Subject presence: {scale_hint}.")
 
     # 禁止变形 · P0-A.1 改动:gpt-image-1 是 transformer 不是 diffusion,
     # negative 词会被 attend 到正向语义,反而生成更多"错误对象"。

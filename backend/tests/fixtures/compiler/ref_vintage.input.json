@@ -1,0 +1,68 @@
+{
+  "intent": "lifestyle",
+  "productDirection": {
+    "scaleHint": "",
+    "mustSharp": true,
+    "forbidDistortion": true
+  },
+  "referenceLock": {
+    "referenceType": "vintage_photo",
+    "imageUrl": "blob:fixture",
+    "productType": "",
+    "colorScheme": [],
+    "freeformDescription": "a family standing in front of a house",
+    "era": "1960s",
+    "damageType": [
+      "faded",
+      "scratched",
+      "color shift"
+    ],
+    "restorationHints": "remove scratches, preserve sepia warmth",
+    "preservedSubject": [
+      "original poses",
+      "two adults and one child"
+    ],
+    "forbiddenChanges": [
+      "no added people"
+    ]
+  },
+  "moment": "actively using the product in a believable way",
+  "subject": {
+    "hasPerson": true,
+    "personType": "a young East Asian woman in her 20s",
+    "outfit": "light summer casual outfit in earth tones",
+    "handGesture": "holding the product with a natural relaxed grip"
+  },
+  "scene": {
+    "setting": "outdoor",
+    "season": "summer",
+    "scenery": [
+      "street",
+      "park"
+    ],
+    "festival": "valentine",
+    "customText": "with a warm street vendor scene in the background"
+  },
+  "cinematic": {
+    "lens": "85mm telephoto lens with natural compression",
+    "lighting": "warm golden-hour light with amber rim highlights",
+    "depthOfField": "shallow depth of field with creamy bokeh",
+    "filmGrain": true,
+    "shootingStyle": "candid documentary feel with slight framing imperfections"
+  },
+  "copy": {
+    "enabled": true,
+    "text": "Stay Cool, Shine Bright",
+    "position": "bottom_center",
+    "style": "trendy modern editorial style",
+    "color": "warm white"
+  },
+  "aspect": "4:5",
+  "advanced": {
+    "n": 4,
+    "realism": "enhanced",
+    "backgroundBlur": 60,
+    "styleStrength": 80,
+    "referenceImages": []
+  }
+}

@@ -30,7 +30,7 @@
 | 0 | 前端基线 | - | - | ✅ DONE |
 | 1 | 后端骨架(空 endpoint + mock) | 6 | 2-3h | ✅ DONE (2026-05-23) |
 | 2 | 真生成核心(litellm + Image API + SQLite) | 5 | 3-4h | ✅ DONE (2026-05-23) |
-| 3 | 参考图分析 + bytes 真传 | 4 | 2-3h | ⬜ next |
+| 3 | 参考图分析 + bytes 真传 | 4 | 2-3h | 🚧 T3.1/T3.2/T3.3 代码完成(验收待真 API) |
 | 4 | 自定义 px 兜底 | 2 | 1-2h | ⬜ |
 | 5 | v1a 收尾 + 长期验证 | 3 | 1-2 周(真用) | ⬜ |
 
@@ -189,7 +189,11 @@
 
 > 目标:GPT-4V 识别 referenceType + 参考图 bytes 真传给图像模型 → 风扇不再变折扇。
 
-### T3.1 · POST /api/reference/analyze 接 GPT-4V(60 分钟)
+### T3.1 · POST /api/reference/analyze 接 GPT-4V(60 分钟)· 🚧 代码完成
+
+> **实现:** `app/reference_analyzer.py`(litellm.completion + vision_model + json_object 输出)
+> + `routers/reference.py` 替换 mock。`tests/test_reference_analyzer.py` 15 用例(mock litellm,不烧 API)全绿。
+> **验收待跑:** `.\.venv\Scripts\python.exe scripts\smoke_test_reference.py <5类图...>` → 准确率 ≥ 80%。
 
 - 输入:T1.4 mock 版本 + GPT-4V API
 - 输出:`backend/app/routers/reference.py` 替换 mock:
@@ -202,7 +206,13 @@
   - referenceType 识别准确率 ≥ 80%
   - confidence < 0.6 时前端 UI 显示提示
 
-### T3.2 · 参考图 bytes 真传给图像模型(60 分钟)
+### T3.2 · 参考图 bytes 真传给图像模型(60 分钟)· 🚧 代码完成
+
+> **实现:** `image_gen.py` 的 `generate_one`/`generate_batch` 加 `reference_images: list[ReferenceFile]`,
+> 非空 → 走 `litellm.image_edit`(image-to-image,bytes 真传),空 → 回退 `image_generation`。
+> `routers/generate.py` 把主参考图 bytes(+ 可选额外图)构造成 `(filename, bytes, mime)` tuple 传下去,
+> audit log 加 `image_mode=edit` / `reference_count`。`tests/test_image_gen.py` 3 用例(mock litellm)。
+> **验收待跑:** 浏览器上传"手持电动风扇"产品图出 8 张 → 不变形 ≥ 7 张。
 
 - 输入:T2.4 + T3.1
 - 输出:
@@ -215,7 +225,14 @@
   - **不变形 ≥ 7 张**(老项目 0/8 → 新项目目标)
   - 人工评分表:产品几何完整 / logo 不崩 / LCD 文字正确
 
-### T3.3 · 字段对齐 + Compiler 端 product section 引用 ReferenceLock(45 分钟)
+### T3.3 · 字段对齐 + Compiler 端 product section 引用 ReferenceLock(45 分钟)· ✅ 完成
+
+> **实现:** 前端 `compiler.ts::buildProductSection` + 后端 `semantic_compiler.py::_build_product_section`
+> 同步加 5 类 referenceType 分支(product 分支字节不变 → 旧 5 fixture 零 diff)。
+> dump 脚本加 4 个新 fixture(ref_scene/portrait/vintage/other),`test_semantic_compiler` 逐字 diff **9 fixture 全过**(100 passed)。
+> **已验收(逐字一致):** product→"The featured product is..."、scene→"The reference scene shows..."、
+> portrait→"The reference portrait shows..."、vintage→"The reference is a vintage photo of..."、other→"The reference image shows..."。
+> 已知小瑕疵(非本次引入):forbidden 断言模板硬编码 "NOT a {x}",对复数/不可数名词冠词不准(如 "NOT a added people")。
 
 - 输入:T3.1 + T3.2
 - 输出:

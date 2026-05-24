@@ -46,7 +46,11 @@ def _compile_from_fixture(fixture_id: str) -> tuple[dict, dict]:
 # 主验收:逐字 diff 5 个 fixture
 # ============================================================
 
-FIXTURE_IDS = ["product_hero", "lifestyle", "mood", "ecom_clean", "custom_intent"]
+FIXTURE_IDS = [
+    "product_hero", "lifestyle", "mood", "ecom_clean", "custom_intent",
+    # Phase 3 T3.3 · 非 product referenceType 段落语义切换
+    "ref_scene", "ref_portrait", "ref_vintage", "ref_other",
+]
 
 
 @pytest.mark.parametrize("fixture_id", FIXTURE_IDS)

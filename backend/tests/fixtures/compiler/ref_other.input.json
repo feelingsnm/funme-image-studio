@@ -1,0 +1,60 @@
+{
+  "intent": "lifestyle",
+  "productDirection": {
+    "scaleHint": "",
+    "mustSharp": true,
+    "forbidDistortion": true
+  },
+  "referenceLock": {
+    "referenceType": "other",
+    "imageUrl": "blob:fixture",
+    "productType": "",
+    "colorScheme": [],
+    "freeformDescription": "an abstract colorful paint texture",
+    "preservedSubject": [
+      "dominant teal-and-gold swirl"
+    ],
+    "forbiddenChanges": [
+      "no readable text"
+    ]
+  },
+  "moment": "actively using the product in a believable way",
+  "subject": {
+    "hasPerson": true,
+    "personType": "a young East Asian woman in her 20s",
+    "outfit": "light summer casual outfit in earth tones",
+    "handGesture": "holding the product with a natural relaxed grip"
+  },
+  "scene": {
+    "setting": "outdoor",
+    "season": "summer",
+    "scenery": [
+      "street",
+      "park"
+    ],
+    "festival": "valentine",
+    "customText": "with a warm street vendor scene in the background"
+  },
+  "cinematic": {
+    "lens": "85mm telephoto lens with natural compression",
+    "lighting": "warm golden-hour light with amber rim highlights",
+    "depthOfField": "shallow depth of field with creamy bokeh",
+    "filmGrain": true,
+    "shootingStyle": "candid documentary feel with slight framing imperfections"
+  },
+  "copy": {
+    "enabled": true,
+    "text": "Stay Cool, Shine Bright",
+    "position": "bottom_center",
+    "style": "trendy modern editorial style",
+    "color": "warm white"
+  },
+  "aspect": "4:5",
+  "advanced": {
+    "n": 4,
+    "realism": "enhanced",
+    "backgroundBlur": 60,
+    "styleStrength": 80,
+    "referenceImages": []
+  }
+}

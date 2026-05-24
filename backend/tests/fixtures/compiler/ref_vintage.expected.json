@@ -1,0 +1,20 @@
+{
+  "finalPrompt": "The reference is a vintage photo of a family standing in front of a house. Photo era: 1960s. Visible damage: faded, scratched, color shift. Restoration direction: remove scratches, preserve sepia warmth. It must keep these elements: original poses, two adults and one child. Critical: this is NOT a added people.\n\nA young East Asian woman in her 20s, wearing light summer casual outfit in earth tones, holding the product with a natural relaxed grip.\n\nCaptured using 85mm telephoto lens with natural compression, warm golden-hour light with amber rim highlights, shallow depth of field with creamy bokeh, subtle 35mm film grain texture, candid documentary feel with slight framing imperfections, authentic skin texture with visible pores, tiny imperfections and natural sweat sheen.\n\nSet on a busy city street, and in a leafy urban park. Captured in the heat of summer. During Valentine's Day with rose-tinted romantic atmosphere. with a warm street vendor scene in the background\n\nActively using the product in a believable way.\n\nThe image feels like a naturally captured lifestyle moment, emotionally believable rather than staged.",
+  "templateId": "lifestyle",
+  "estimatedTokens": 229,
+  "sections": {
+    "intent": "The image feels like a naturally captured lifestyle moment, emotionally believable rather than staged.",
+    "product": "The reference is a vintage photo of a family standing in front of a house. Photo era: 1960s. Visible damage: faded, scratched, color shift. Restoration direction: remove scratches, preserve sepia warmth. It must keep these elements: original poses, two adults and one child. Critical: this is NOT a added people.",
+    "moment": "Actively using the product in a believable way.",
+    "subject": "A young East Asian woman in her 20s, wearing light summer casual outfit in earth tones, holding the product with a natural relaxed grip.",
+    "scene": "Set on a busy city street, and in a leafy urban park. Captured in the heat of summer. During Valentine's Day with rose-tinted romantic atmosphere. with a warm street vendor scene in the background",
+    "cinematic": "Captured using 85mm telephoto lens with natural compression, warm golden-hour light with amber rim highlights, shallow depth of field with creamy bokeh, subtle 35mm film grain texture, candid documentary feel with slight framing imperfections, authentic skin texture with visible pores, tiny imperfections and natural sweat sheen.",
+    "copy": "",
+    "negative": ""
+  },
+  "droppedFields": [
+    "advanced.backgroundBlur",
+    "advanced.styleStrength",
+    "copy.* (auto-muted by intent=lifestyle · 情绪流图不适合文字叠加)"
+  ]
+}

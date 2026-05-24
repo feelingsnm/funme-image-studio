@@ -207,35 +207,116 @@ export function compileSelection(sel: ModuleSelection): CompiledPrompt {
 // 各段构造
 // ============================================================
 
+/**
+ * 主体形态段 · 历史名 "product",实际按 referenceLock.referenceType 切换语义
+ * (对齐 decisions §D2c:「产品方向」= 「参考主体的表达方向」,5 类共用)。
+ *
+ * 段头随 5 类切换:
+ *   product       → "The featured product is..."
+ *   scene         → "The reference scene shows..."
+ *   portrait      → "The reference portrait shows..."
+ *   vintage_photo → "The reference is a vintage photo of..."
+ *   other         → "The reference image shows..."
+ *
+ * 表达方向(highlight / usage / custom)、占比、禁止变形 5 类通用。
+ */
 function buildProductSection(sel: ModuleSelection, intentId: GenerateIntentId): string {
   const { referenceLock, productDirection } = sel;
   const parts: string[] = [];
+  const refType = referenceLock.referenceType ?? "product";
 
-  const productNoun = referenceLock.productType || "the product";
-  const colors = referenceLock.colorScheme.join(" and ");
-
-  parts.push(
-    `The featured product is a ${colors ? colors + " " : ""}${productNoun}.`
-  );
-
-  if (referenceLock.preservedSubject.length) {
+  // === 主体描述头(按 referenceType 切换语义) ===
+  if (refType === "product") {
+    const productNoun = referenceLock.productType || "the product";
+    const colors = referenceLock.colorScheme.join(" and ");
     parts.push(
-      `It must keep these structural features: ${referenceLock.preservedSubject.join(", ")}.`
+      `The featured product is a ${colors ? colors + " " : ""}${productNoun}.`
     );
+    if (referenceLock.preservedSubject.length) {
+      parts.push(
+        `It must keep these structural features: ${referenceLock.preservedSubject.join(", ")}.`
+      );
+    }
+    if (referenceLock.logoText) {
+      parts.push(
+        `The "${referenceLock.logoText}" wordmark must face the camera, sharp and undistorted.`
+      );
+    }
+    if (referenceLock.screenText) {
+      parts.push(
+        `The product's display reads "${referenceLock.screenText}" in correct, non-mirrored orientation.`
+      );
+    }
+  } else if (refType === "scene") {
+    parts.push(
+      `The reference scene shows ${referenceLock.sceneType || "a styled reference environment"}.`
+    );
+    if (referenceLock.lightingMood) {
+      parts.push(`Lighting mood: ${referenceLock.lightingMood}.`);
+    }
+    if (referenceLock.colorPalette?.length) {
+      parts.push(`Color palette: ${referenceLock.colorPalette.join(" and ")}.`);
+    }
+    if (referenceLock.styleHint) {
+      parts.push(`Style reference: ${referenceLock.styleHint}.`);
+    }
+    if (referenceLock.preservedSubject.length) {
+      parts.push(
+        `It must keep these elements: ${referenceLock.preservedSubject.join(", ")}.`
+      );
+    }
+  } else if (refType === "portrait") {
+    parts.push(
+      `The reference portrait shows ${referenceLock.subjectType || "the original person"}.`
+    );
+    if (referenceLock.ageRange) {
+      parts.push(`Age range: ${referenceLock.ageRange}.`);
+    }
+    if (referenceLock.gender) {
+      parts.push(`Gender presentation: ${referenceLock.gender}.`);
+    }
+    if (referenceLock.outfit) {
+      parts.push(`Outfit: ${referenceLock.outfit}.`);
+    }
+    if (referenceLock.keyFeatures?.length) {
+      parts.push(`Key features to preserve: ${referenceLock.keyFeatures.join(", ")}.`);
+    }
+    if (referenceLock.preservedSubject.length) {
+      parts.push(
+        `It must keep these features: ${referenceLock.preservedSubject.join(", ")}.`
+      );
+    }
+  } else if (refType === "vintage_photo") {
+    parts.push(
+      `The reference is a vintage photo of ${referenceLock.freeformDescription || "the original subject"}.`
+    );
+    if (referenceLock.era) {
+      parts.push(`Photo era: ${referenceLock.era}.`);
+    }
+    if (referenceLock.damageType?.length) {
+      parts.push(`Visible damage: ${referenceLock.damageType.join(", ")}.`);
+    }
+    if (referenceLock.restorationHints) {
+      parts.push(`Restoration direction: ${referenceLock.restorationHints}.`);
+    }
+    if (referenceLock.preservedSubject.length) {
+      parts.push(
+        `It must keep these elements: ${referenceLock.preservedSubject.join(", ")}.`
+      );
+    }
+  } else {
+    // other · 兜底走自由描述
+    parts.push(
+      `The reference image shows ${referenceLock.freeformDescription || "the uploaded subject"}.`
+    );
+    if (referenceLock.preservedSubject.length) {
+      parts.push(
+        `It must keep these elements: ${referenceLock.preservedSubject.join(", ")}.`
+      );
+    }
   }
 
-  if (referenceLock.logoText) {
-    parts.push(
-      `The "${referenceLock.logoText}" wordmark must face the camera, sharp and undistorted.`
-    );
-  }
-
-  if (referenceLock.screenText) {
-    parts.push(
-      `The product's display reads "${referenceLock.screenText}" in correct, non-mirrored orientation.`
-    );
-  }
-
+  // === 表达方向(productDirection · 5 类通用,§D2c) ===
   if (productDirection.highlightFeature) {
     parts.push(`Highlight: ${productDirection.highlightFeature}.`);
   }
@@ -249,12 +330,17 @@ function buildProductSection(sel: ModuleSelection, intentId: GenerateIntentId): 
     parts.push(`Additional direction: ${productDirection.customText}.`);
   }
 
-  // 产品占比 · 用户填了就用用户原文,否则走 intent 默认 persistence
+  // 主体占比 · 用户填了就用用户原文;product 类型未填时走 intent 默认 persistence,
+  // 其它类型未填则不强加"产品占比"(对场景/人像语义不成立)。
   const scaleHint = productDirection.scaleHint?.trim();
-  if (scaleHint) {
-    parts.push(`Product presence: ${scaleHint}.`);
-  } else {
-    parts.push(INTENT_PRODUCT_PERSISTENCE[intentId]);
+  if (refType === "product") {
+    if (scaleHint) {
+      parts.push(`Product presence: ${scaleHint}.`);
+    } else {
+      parts.push(INTENT_PRODUCT_PERSISTENCE[intentId]);
+    }
+  } else if (scaleHint) {
+    parts.push(`Subject presence: ${scaleHint}.`);
   }
 
   // 禁止变形 · P0-A.1 改动:gpt-image-1 是 transformer 不是 diffusion,

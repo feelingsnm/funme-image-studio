@@ -108,12 +108,86 @@ function customIntentSelection(): ModuleSelection {
   return s;
 }
 
+// === Phase 3 T3.3 · 非 product referenceType 的段落语义切换 ===
+// 每个只换 referenceLock(referenceType + 类型专属字段),其余沿用 baseSelection,
+// 验证 product section 头随 5 类切换、不会把场景/人像当产品描述。
+
+function sceneSelection(): ModuleSelection {
+  const s = baseSelection("lifestyle");
+  s.referenceLock = {
+    referenceType: "scene",
+    imageUrl: "blob:fixture",
+    productType: "",
+    colorScheme: [],
+    sceneType: "golden hour beach scene",
+    lightingMood: "warm amber rim light",
+    colorPalette: ["warm orange", "cyan shadow"],
+    styleHint: "Vogue editorial film grain",
+    preservedSubject: ["wide open horizon", "soft sunset gradient"],
+    forbiddenChanges: ["no harsh midday sun"],
+  };
+  return s;
+}
+
+function portraitSelection(): ModuleSelection {
+  const s = baseSelection("mood");
+  s.referenceLock = {
+    referenceType: "portrait",
+    imageUrl: "blob:fixture",
+    productType: "",
+    colorScheme: [],
+    subjectType: "a young East Asian woman",
+    ageRange: "20s",
+    gender: "female",
+    outfit: "beige trench coat",
+    keyFeatures: ["almond eyes", "gold hoop earrings"],
+    preservedSubject: ["face geometry", "natural skin texture"],
+    forbiddenChanges: ["no changed identity", "no plastic skin"],
+  };
+  return s;
+}
+
+function vintagePhotoSelection(): ModuleSelection {
+  const s = baseSelection("lifestyle");
+  s.referenceLock = {
+    referenceType: "vintage_photo",
+    imageUrl: "blob:fixture",
+    productType: "",
+    colorScheme: [],
+    freeformDescription: "a family standing in front of a house",
+    era: "1960s",
+    damageType: ["faded", "scratched", "color shift"],
+    restorationHints: "remove scratches, preserve sepia warmth",
+    preservedSubject: ["original poses", "two adults and one child"],
+    forbiddenChanges: ["no added people"],
+  };
+  return s;
+}
+
+function otherSelection(): ModuleSelection {
+  const s = baseSelection("lifestyle");
+  s.referenceLock = {
+    referenceType: "other",
+    imageUrl: "blob:fixture",
+    productType: "",
+    colorScheme: [],
+    freeformDescription: "an abstract colorful paint texture",
+    preservedSubject: ["dominant teal-and-gold swirl"],
+    forbiddenChanges: ["no readable text"],
+  };
+  return s;
+}
+
 const fixtures: { id: string; selection: ModuleSelection }[] = [
   { id: "product_hero", selection: baseSelection("product_hero") },
   { id: "lifestyle", selection: baseSelection("lifestyle") },
   { id: "mood", selection: baseSelection("mood") },
   { id: "ecom_clean", selection: ecomCleanSelection() },
   { id: "custom_intent", selection: customIntentSelection() },
+  { id: "ref_scene", selection: sceneSelection() },
+  { id: "ref_portrait", selection: portraitSelection() },
+  { id: "ref_vintage", selection: vintagePhotoSelection() },
+  { id: "ref_other", selection: otherSelection() },
 ];
 
 for (const { id, selection } of fixtures) {
