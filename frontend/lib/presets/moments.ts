@@ -19,7 +19,7 @@ export const MOMENT_PRESETS: MomentPreset[] = [
   {
     id: "hand_show",
     labelZh: "手持展示",
-    phraseEn: "holding the product close to her face at chest height",
+    phraseEn: "holding the product close to the face at chest height",
     hintZh: "产品正对镜头,展示卖点",
   },
   {
@@ -31,13 +31,13 @@ export const MOMENT_PRESETS: MomentPreset[] = [
   {
     id: "on_desk",
     labelZh: "放在桌面",
-    phraseEn: "the product resting naturally on a surface beside her",
+    phraseEn: "the product resting naturally on a nearby surface",
     hintZh: "产品静置,作为生活道具",
   },
   {
     id: "walking_natural",
     labelZh: "行走中自然露出",
-    phraseEn: "the product casually visible while she walks through the scene",
+    phraseEn: "the product casually visible while walking through the scene",
     hintZh: "动态画面,产品融入日常",
   },
 ];

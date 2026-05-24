@@ -74,7 +74,7 @@ export interface HandGesturePreset {
 export const HAND_GESTURE_PRESETS: HandGesturePreset[] = [
   { id: "natural", labelZh: "自然握持", phraseEn: "holding the product with a natural relaxed grip" },
   { id: "show_off", labelZh: "正对镜头展示", phraseEn: "showing the product face-on to the camera" },
-  { id: "close_face", labelZh: "靠近脸颊", phraseEn: "the product held close to her cheek" },
+  { id: "close_face", labelZh: "靠近脸颊", phraseEn: "the product held close to the cheek" },
   { id: "two_hands", labelZh: "双手捧持", phraseEn: "cradling the product gently with both hands" },
-  { id: "casual", labelZh: "随手拿着", phraseEn: "casually carrying the product at her side" },
+  { id: "casual", labelZh: "随手拿着", phraseEn: "casually carrying the product at one's side" },
 ];
