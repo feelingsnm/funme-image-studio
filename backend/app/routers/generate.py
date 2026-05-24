@@ -192,7 +192,6 @@ async def generate(
     with session_scope() as s:
         s.add(record_payload)
         s.flush()
-        created_at = record_payload.created_at
 
     # 7) Audit log
     log_event({
