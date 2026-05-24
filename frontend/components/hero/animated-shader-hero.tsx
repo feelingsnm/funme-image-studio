@@ -357,7 +357,8 @@ function useShaderBackground() {
 
 interface HeroProps {
   trustBadge?: { text: string };
-  headline: { line1: string; line2: string };
+  /** line2 可选 · 只给 line1 时标题单行横排 */
+  headline: { line1: string; line2?: string };
   subtitle: string;
   /** 主 CTA · 仅此一个按钮,居中(已按需求移除「探索功能」次级按钮) */
   primaryCta: { text: string; onClick?: () => void };
@@ -393,12 +394,14 @@ export default function AnimatedShaderHero({
 
         <div className="mx-auto max-w-5xl space-y-6 px-4 text-center">
           <div className="space-y-2">
-            <h1 className="animate-fade-in-up animation-delay-200 bg-gradient-to-r from-orange-300 via-yellow-400 to-amber-300 bg-clip-text pb-2 text-5xl font-bold leading-[1.2] text-transparent md:text-7xl lg:text-8xl">
+            <h1 className="animate-fade-in-up animation-delay-200 whitespace-nowrap bg-gradient-to-r from-orange-300 via-yellow-400 to-amber-300 bg-clip-text pb-2 text-4xl font-bold leading-[1.2] text-transparent sm:text-5xl md:text-6xl lg:text-7xl">
               {headline.line1}
             </h1>
-            <h1 className="animate-fade-in-up animation-delay-400 bg-gradient-to-r from-yellow-300 via-orange-400 to-red-400 bg-clip-text pb-2 text-5xl font-bold leading-[1.2] text-transparent md:text-7xl lg:text-8xl">
-              {headline.line2}
-            </h1>
+            {headline.line2 && (
+              <h1 className="animate-fade-in-up animation-delay-400 whitespace-nowrap bg-gradient-to-r from-yellow-300 via-orange-400 to-red-400 bg-clip-text pb-2 text-4xl font-bold leading-[1.2] text-transparent sm:text-5xl md:text-6xl lg:text-7xl">
+                {headline.line2}
+              </h1>
+            )}
           </div>
 
           <div className="animate-fade-in-up animation-delay-600 mx-auto max-w-3xl">
