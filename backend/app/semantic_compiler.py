@@ -330,10 +330,11 @@ def _build_product_section(sel: ModuleSelection, intent_id: GenerateIntentId) ->
     if rl.forbidden_changes:
         top = [_strip_no_prefix(x) for x in rl.forbidden_changes[:2]]
         top = [t for t in top if t]
+        # 去冠词 "a"(对齐前端):forbiddenChanges 可能是复数/不可数,加 a 会拼出病句
         if len(top) == 1:
-            parts.append(f"Critical: this is NOT a {top[0]}.")
+            parts.append(f"Critical: this is NOT {top[0]}.")
         elif len(top) == 2:
-            parts.append(f"Critical: this is NOT a {top[0]} or {top[1]}.")
+            parts.append(f"Critical: this is NOT {top[0]} or {top[1]}.")
 
     return " ".join(parts)
 

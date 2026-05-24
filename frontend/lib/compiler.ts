@@ -352,10 +352,12 @@ function buildProductSection(sel: ModuleSelection, intentId: GenerateIntentId): 
       .slice(0, 2)
       .map(stripNoPrefix)
       .filter((s) => s.length > 0);
+    // 去掉冠词 "a" —— forbiddenChanges 可能是复数/不可数(如 "added people"/"readable text"),
+    // 加 "a" 会拼出 "NOT a added people" 这种病句;去冠词后各类名词都通顺。
     if (top.length === 1) {
-      parts.push(`Critical: this is NOT a ${top[0]}.`);
+      parts.push(`Critical: this is NOT ${top[0]}.`);
     } else if (top.length === 2) {
-      parts.push(`Critical: this is NOT a ${top[0]} or ${top[1]}.`);
+      parts.push(`Critical: this is NOT ${top[0]} or ${top[1]}.`);
     }
   }
 

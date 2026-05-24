@@ -165,9 +165,9 @@ Remove-Item frontend\tsconfig.tsbuildinfo -Force -ErrorAction SilentlyContinue
 | **真出图(litellm + gpt-image-1)** | ✅ Phase 2 · 4 张 15s / 单图 $0.011 |
 | **SQLite + ORM(GenerationRecord)** | ✅ Phase 2 |
 | **History 真接 SQLite + 收藏 toggle** | ✅ Phase 2 |
-| **参考图 GPT-4V 5 类识别 + bytes 真传** | ❌ Phase 3(下一步) |
-| 自定义 px 兜底 | ❌ Phase 4 |
-| v1a 验收(200 张评分) | ❌ Phase 5 |
+| **参考图 GPT-4V 5 类识别 + bytes 真传** | 🚧 Phase 3 代码完成 · 主体保真未达标(gpt-image-1 edit 重绘 logo 崩,待方案二) |
+| **自定义 px 兜底(Pillow 中心裁切)** | ✅ Phase 4 (2026-05-24) |
+| v1a 验收(200 张评分) | ❌ Phase 5(阻塞于 Phase 3 主体保真方案二) |
 
 详见 `tasks.md`。
 

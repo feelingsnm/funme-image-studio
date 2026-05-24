@@ -30,8 +30,8 @@
 | 0 | 前端基线 | - | - | ✅ DONE |
 | 1 | 后端骨架(空 endpoint + mock) | 6 | 2-3h | ✅ DONE (2026-05-23) |
 | 2 | 真生成核心(litellm + Image API + SQLite) | 5 | 3-4h | ✅ DONE (2026-05-23) |
-| 3 | 参考图分析 + bytes 真传 | 4 | 2-3h | 🚧 T3.1/T3.2/T3.3 代码完成(验收待真 API) |
-| 4 | 自定义 px 兜底 | 2 | 1-2h | ⬜ |
+| 3 | 参考图分析 + bytes 真传 | 4 | 2-3h | 🚧 代码完成 · 主体保真验收未达标(待方案二,见 docs/PHASE3_VERIFICATION.md) |
+| 4 | 自定义 px 兜底 | 2 | 1-2h | ✅ DONE (2026-05-24) |
 | 5 | v1a 收尾 + 长期验证 | 3 | 1-2 周(真用) | ⬜ |
 
 ### 已完成的核心实测数据
@@ -245,20 +245,29 @@
   - 字段引用换成 `preservedSubject` / `forbiddenChanges`(通用,跨 5 类都用)
 - 验收:每类 referenceType 出图 1 张,prompt 段落语义不写错(产品图不会被当人像描述)
 
-### T3.4 · Phase 3 真用验证(30 分钟)
+### T3.4 · Phase 3 真用验证(30 分钟)· 🚧 文档完成 · 核心验收未达标
+
+> **见 `docs/PHASE3_VERIFICATION.md`。** bytes 真传 + input_fidelity=high 已实现,链路跑通,
+> 但 gpt-image-1 edit「重绘而非粘贴」的本质 → 产品 logo 仍崩,「不变形 ≥7/8」未达标。
+> 已知根因 + 方案二(2A 换模型 / 2B 分层合成 / 2C mask)待用户决策。
 
 - 输入:T3.1-T3.3
 - 输出:`docs/PHASE3_VERIFICATION.md`
 - 验收清单:
-  - [ ] 8 张产品图 ≥ 7 张不变形
-  - [ ] 5 类 referenceType 识别准确率 ≥ 80%
-  - [ ] confidence < 0.6 时 UI 提示用户检查
+  - [ ] 8 张产品图 ≥ 7 张不变形 · **未达标(模型本质,待方案二)**
+  - [~] 5 类 referenceType 识别准确率 ≥ 80% · 待批量跑 smoke
+  - [x] confidence < 0.6 时 UI 提示用户检查 · reference 卡片已实现
 
 ---
 
 ## Phase 4 · 自定义 px 兜底(1-2h)
 
-### T4.1 · Pillow 中心裁切(45 分钟)
+### T4.1 · Pillow 中心裁切(45 分钟)· ✅ 完成
+
+> **实现:** `image_gen.py` 加 `resolve_target_size(aspect)` + `_crop_to_aspect(raw,w,h)`(cover-crop+LANCZOS),
+> `generate_batch` 落盘前应用。preset 映射精确比例(4:5→1024x1280 等),自定义 "WxH" 直接解析,auto/未知不裁。
+> `tests/test_crop.py` 16 用例(纯函数 + generate_batch 落盘集成,均不烧 API)。
+
 
 - 输入:T2.4 + 前端 aspect="WxH" 自定义格式
 - 输出:

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import litellm
+from PIL import Image
 
 from app.config import settings
 
@@ -76,6 +77,70 @@ _ASPECT_TO_SIZE: dict[str, str] = {
     "16:9": "1536x1024",
     "3:2": "1536x1024",
 }
+
+
+# Phase 4 · 精确目标像素 · gpt-image-1 只出 4 种 size,落盘前 Pillow 裁到精确比例/像素
+_ASPECT_TARGET: dict[str, tuple[int, int]] = {
+    "1:1": (1024, 1024),
+    "4:5": (1024, 1280),
+    "9:16": (1080, 1920),
+    "2:3": (1024, 1536),
+    "16:9": (1920, 1080),
+    "3:2": (1536, 1024),
+}
+
+
+def resolve_target_size(aspect: str) -> tuple[int, int] | None:
+    """前端 aspect → 精确输出像素(w,h)。
+
+    - preset → 映射到精确比例的标准尺寸
+    - 自定义 "WxH" → 直接解析
+    - "auto" / 未知 → None(保持模型原输出,不裁)
+    """
+    if not aspect:
+        return None
+    if aspect in _ASPECT_TARGET:
+        return _ASPECT_TARGET[aspect]
+    if "x" in aspect.lower():
+        try:
+            w_str, h_str = aspect.lower().split("x", 1)
+            w, h = int(w_str), int(h_str)
+            if w > 0 and h > 0:
+                return (w, h)
+        except ValueError:
+            pass
+    return None
+
+
+def _crop_to_aspect(raw: bytes, target_w: int, target_h: int) -> bytes:
+    """中心 cover-crop 到 target 比例,再缩放到精确 (target_w, target_h),返回 PNG bytes。
+
+    源尺寸已等于目标 → 原样返回(免无谓重编码)。
+    """
+    img = Image.open(io.BytesIO(raw))
+    src_w, src_h = img.size
+    if (src_w, src_h) == (target_w, target_h):
+        return raw
+    if img.mode not in ("RGB", "RGBA"):
+        img = img.convert("RGB")
+
+    target_ratio = target_w / target_h
+    src_ratio = src_w / src_h
+    if src_ratio > target_ratio:
+        # 源更宽 → 裁掉左右
+        new_w = round(src_h * target_ratio)
+        left = (src_w - new_w) // 2
+        box = (left, 0, left + new_w, src_h)
+    else:
+        # 源更高 → 裁掉上下
+        new_h = round(src_w / target_ratio)
+        top = (src_h - new_h) // 2
+        box = (0, top, src_w, top + new_h)
+
+    cropped = img.crop(box).resize((target_w, target_h), Image.LANCZOS)
+    out = io.BytesIO()
+    cropped.save(out, format="PNG")
+    return out.getvalue()
 
 
 def aspect_to_size(aspect: str) -> str:
@@ -240,10 +305,13 @@ async def generate_batch(
     # gather + return_exceptions=False:任一失败就抛
     results = await asyncio.gather(*tasks)
 
-    # 落盘
+    # 落盘 · Phase 4:落盘前裁到精确目标像素(自定义 WxH / preset 精确比例)
+    target = resolve_target_size(aspect)
     images: list[ImageResult] = []
     total_cost = 0.0
     for idx, (raw, cost) in enumerate(results):
+        if target:
+            raw = _crop_to_aspect(raw, target[0], target[1])
         fname = f"{batch_id}_{idx}.png"
         fpath = out_root / fname
         fpath.write_bytes(raw)
