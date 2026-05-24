@@ -13,10 +13,11 @@ import { AdvancedSection } from "@/components/modules/advanced-section";
 import { GenerateButton } from "@/components/result/generate-button";
 import { ResultGrid } from "@/components/result/result-grid";
 import { PromptInspector } from "@/components/inspector/prompt-inspector";
+import { LandingGate } from "@/components/hero/landing-gate";
 
 export default function HomePage() {
   return (
-    <>
+    <LandingGate>
       <TopNav />
       <main className="mx-auto max-w-[1600px] px-6 py-8">
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_640px] gap-6">
@@ -70,6 +71,6 @@ export default function HomePage() {
         </div>
       </main>
       <PromptInspector defaultOpen={false} />
-    </>
+    </LandingGate>
   );
 }
