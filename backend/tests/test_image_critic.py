@@ -8,7 +8,7 @@
 - constraints(preservedSubject / forbiddenChanges)注入评判 prompt
 - min_score 属性
 
-真 GPT-4o 评判 + 闭环真跑见 scripts/smoke_iterative.py(需 API key + 真图,T3b.0.3)。
+注:image_critic 仍被 scripts/smoke_model_compare.py 用作模型对比的打分器;原闭环真跑脚本已清理。
 """
 from __future__ import annotations
 

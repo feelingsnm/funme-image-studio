@@ -30,18 +30,21 @@
 | 0 | 前端基线 | - | - | ✅ DONE |
 | 1 | 后端骨架(空 endpoint + mock) | 6 | 2-3h | ✅ DONE (2026-05-23) |
 | 2 | 真生成核心(litellm + Image API + SQLite) | 5 | 3-4h | ✅ DONE (2026-05-23) |
-| 3 | 参考图分析 + bytes 真传 | 4 | 2-3h | 🚧 代码完成 · 主体保真验收未达标(待方案二,见 docs/PHASE3_VERIFICATION.md) |
+| 3 | 参考图分析 + bytes 真传 | 4 | 2-3h | ✅ 代码完成;主体保真 blocker 由 Phase 3c 换模型解除 |
+| 3b/3c | 主体保真攻坚(agentic 闭环 → 换 gpt-image-2) | - | - | ✅ 已解决 (2026-05-25) · 见下「§ Phase 3b/3c 归档」 |
 | 4 | 自定义 px 兜底 | 2 | 1-2h | ✅ DONE (2026-05-24) |
-| 5 | v1a 收尾 + 长期验证 | 3 | 1-2 周(真用) | ⬜ |
+| 5 | v1a 收尾 + 长期验证 | 3 | 1-2 周(真用) | ⏳ 阻塞已解除,可重启 |
 
-### 已完成的核心实测数据
+### 已完成的核心实测数据(2026-05-25 更新 · 切 gpt-image-2 后)
 
-| 验收 | 目标 | Phase 2 实测 |
+| 验收 | 目标 | 实测 |
 |---|---|---|
-| 单图 token | ≤ 300 | 147(典型 selection)/ 302(满 selection 边界) |
-| 单图成本 | ≤ $0.30 | $0.0111(quality=low,gpt-image-1) |
-| 4 张并行墙钟 | ≤ 30s | 15.11s |
-| 主体不变形 | ≥ 7/8 张 | ⬜ Phase 3 接 bytes 真传后才能测 |
+| 单图 token | ≤ 300 | 147(典型)/ 298-302(满 selection 边界) |
+| 单图成本 | ≤ $0.30 | **$0.027**(gpt-image-2,litellm 估算,待真实账单核对) |
+| 出图墙钟 | 放宽到 ≤120s(4 张)| n=1 ~57s / n=4 ~136s / **n=8 ~245s**(限并发 4) |
+| 主体不变形 / logo | ≥ 7/8 张 | ✅ **gpt-image-2 logo 0.0→1.0**(见 docs/PHASE3C_MODEL_UPGRADE.md);Phase 5 补 200 张统计 |
+
+> 速度从原「4 张 ≤30s」放宽到「≤120s」:gpt-image-2 高保真较慢,保真 > 速度(走 decisions D12)。
 
 ---
 
@@ -245,11 +248,12 @@
   - 字段引用换成 `preservedSubject` / `forbiddenChanges`(通用,跨 5 类都用)
 - 验收:每类 referenceType 出图 1 张,prompt 段落语义不写错(产品图不会被当人像描述)
 
-### T3.4 · Phase 3 真用验证(30 分钟)· 🚧 文档完成 · 核心验收未达标
+### T3.4 · Phase 3 真用验证(30 分钟)· ✅ 已解决(2026-05-25 · 换模型)
 
-> **见 `docs/PHASE3_VERIFICATION.md`。** bytes 真传 + input_fidelity=high 已实现,链路跑通,
-> 但 gpt-image-1 edit「重绘而非粘贴」的本质 → 产品 logo 仍崩,「不变形 ≥7/8」未达标。
-> 已知根因 + 方案二(2A 换模型 / 2B 分层合成 / 2C mask)待用户决策。
+> **见 `docs/PHASE3_VERIFICATION.md`(原始 logo 崩诊断)→ `docs/PHASE3C_MODEL_UPGRADE.md`(最终解)。**
+> bytes 真传 + input_fidelity 链路早已跑通;gpt-image-1 edit「重绘而非粘贴」导致 logo 崩,
+> 试过 agentic 闭环(Phase 3b)、正面约束、2D 合成都救不动 —— 根因是 gpt-image-1 模型天花板。
+> **方案二最终选 2A「换模型」:gpt-image-2 一步把 logo 0.0→1.0、几何满分、成本反降。** 详见归档段。
 
 - 输入:T3.1-T3.3
 - 输出:`docs/PHASE3_VERIFICATION.md`
@@ -257,6 +261,31 @@
   - [ ] 8 张产品图 ≥ 7 张不变形 · **未达标(模型本质,待方案二)**
   - [~] 5 类 referenceType 识别准确率 ≥ 80% · 待批量跑 smoke
   - [x] confidence < 0.6 时 UI 提示用户检查 · reference 卡片已实现
+
+---
+
+## Phase 3b/3c 归档 · 主体保真攻坚(已解决 · 2026-05-25)
+
+> 原 `tasks-v1a-phase3b.md` / `tasks-v1a-phase3c.md` 已并入此段并删除。完整数据见
+> `docs/PHASE3B_VERIFICATION.md` + `docs/PHASE3C_MODEL_UPGRADE.md`。
+
+**问题:** Phase 3 单次 `image_edit` 出图,gpt-image-1 把产品 logo/LCD 重绘成乱码(评分 0.0),「不变形 ≥7/8」卡死。
+
+**走过的弯路(都没救动 logo,确认是 gpt-image-1 天花板):**
+- **Phase 3b · agentic 闭环** —— 复刻 ChatGPT「生成→gpt-4o 评判→修正」多轮闭环。前提假设「web 用同款 gpt-image-1,只是多了编排层」**后被证伪**。真跑:侧握图 logo 4/4 仍 0.0。产出可复用零件:`image_critic.py`(4 维评判,保留)。
+- **正面约束生成** —— 强约束正面/居中 + 透明产品图做 edit 底,logo 0.0→0.80,有提升但不到位。
+- **2D 合成(2B)** —— `compositor.py` 把真实产品 PNG 贴回生成图,粗糙 bbox 对齐错位反而更乱,搁置(代码保留备用)。
+
+**最终解(T3c.0 · 换模型):** 读 OpenAI 文档发现 litellm 已支持 `gpt-image-2`(自动 high fidelity),我们 `.env` 还配着旧 `gpt-image-1`。单变量对比一锤定音:
+
+| 模型 | logo | geometry | 单图成本 |
+|---|---|---|---|
+| gpt-image-1(旧) | 0.00 | 0.80 | $0.13 |
+| **gpt-image-2**(新) | **1.00** | **1.00** | **$0.027** |
+
+→ 已切换 + 端到端验证 + 限并发/重试加固(n=8 稳出)。**根因=模型版本差,不是 prompt。教训:出图遇瓶颈先查新模型。**
+
+**遗留(Phase 5 前可选):** ① 成本真实账单核对 ② gpt-image-1.5 性价比未测 ③ 「选最佳」(generate-N + critic)优先级下调,需要再说。
 
 ---
 
@@ -372,6 +401,6 @@ T5.1 200 张评分 ── T5.2 修 bug ── T5.3 v1a 验收
 
 ---
 
-**文档版本:** v1a-tasks v1.0
-**最后更新:** 2026-05-22
-**下次修订触发:** 每个 T 任务完成后打勾,Phase 完成后总结 lessons
+**文档版本:** v1a-tasks v1.1(2026-05-25 合并 phase3b/3c 两个分文件 → 单一 task 文件)
+**最后更新:** 2026-05-25
+**下次修订触发:** 每个 T 任务完成后打勾,Phase 完成后总结 lessons;下一步 Phase 5(200 张验收)

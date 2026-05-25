@@ -1,10 +1,9 @@
 """图像评判 · 复刻 ChatGPT agentic 闭环里的「GPT-4o 评判」环节 · T3b.0.1
 
-为什么需要它:
-    gpt-image-1 单次 edit 会「重画」产品 → logo / LCD 文字必崩(见 docs/PHASE3_VERIFICATION.md)。
-    ChatGPT web 端强,不是模型不同(同一个 gpt-image-1),而是它在模型外包了一层
-    agentic 闭环:生成草图 → 4o 看图评判 → 输出修正指令 → image 再调整 → 再评判 …收敛。
-    本模块就是闭环里的「评判」零件,smoke_iterative(T3b.0.2)把它和 generate_one 串起来。
+为什么需要它(历史背景):
+    Phase 3b 曾假设「web 端强是因为多了 agentic 闭环,模型同为 gpt-image-1」→ 据此做了本评判器。
+    该假设后被证伪:根因是模型版本差,换 gpt-image-2 一步解掉 logo(见 docs/PHASE3C_MODEL_UPGRADE.md)。
+    本模块现役用途:scripts/smoke_model_compare.py 的打分器(4 维评判);亦留作未来「选最佳」零件。
 
 链路(复用 reference_analyzer 的 vision 范式):
     生成图 bytes + 原产品图 bytes + final_prompt + 关键约束

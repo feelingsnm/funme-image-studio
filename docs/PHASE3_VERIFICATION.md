@@ -49,4 +49,4 @@
 - 产品参考图**已是去背透明 PNG**(RGBA),2B 合成无需抠图。
 - litellm 已支持 `black_forest_labs/flux-kontext-pro`、`gemini/gemini-2.5-flash-image`。
 
-→ **方案二方向待定,定了再开 `tasks-v1a-phase3b.md`。**
+→ **方案二已定:换 gpt-image-2(2A),一步解掉 logo。见 `docs/PHASE3C_MODEL_UPGRADE.md` + `tasks.md` § Phase 3b/3c 归档。**

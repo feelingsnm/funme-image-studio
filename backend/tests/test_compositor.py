@@ -4,7 +4,7 @@
 - composite_product:真 Pillow 合成(内存图)—— 居中放置 / 尊重 alpha / 保持长宽比
 - detect_product_bbox:mock litellm,JSON → BBox 映射 / 越界 clamp / 非法 → None / 异常 → None
 
-真 gpt-4o bbox + 真合成验证见 scripts/smoke_composite.py(需 API key + 生成图 + 去背产品图)。
+注:2D 合成方案(2B)gpt-image-2 解掉 logo 后已搁置,代码保留备用;原真跑脚本已清理。
 """
 from __future__ import annotations
 
