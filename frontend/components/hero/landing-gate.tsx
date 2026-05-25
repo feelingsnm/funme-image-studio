@@ -5,17 +5,26 @@ import AnimatedShaderHero from "./animated-shader-hero";
 import { cn } from "@/lib/utils";
 
 /**
- * 入口门 · 网站开头先展示 shader hero,点「免费开始」淡出后进入主站。
- * 每次加载都完整展示(不做一次性记忆,避免刷新时「闪过」)。
+ * 入口门 · 网站开头先展示 shader hero,点「大干一场」淡出后进入主站。
+ *
+ * 开场动画只在「首次进入」或「整页刷新」时播放;在工作台 ↔ 历史之间用
+ * 客户端导航来回切换时不重播。
+ * 实现:模块级标志 `hasEnteredThisLoad` 在 SPA 客户端导航期间常驻(JS 模块不重载),
+ * 整页刷新时随模块重新加载被重置为 false → 正好匹配「刷新/首次才播」的需求。
  */
+let hasEnteredThisLoad = false;
+
 export function LandingGate({ children }: { children: ReactNode }) {
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(hasEnteredThisLoad);
   const [exiting, setExiting] = useState(false);
 
   function handleEnter() {
     setExiting(true);
     // 等淡出动画跑完再卸载 hero,释放 WebGL 上下文
-    window.setTimeout(() => setEntered(true), 700);
+    window.setTimeout(() => {
+      hasEnteredThisLoad = true; // 标记本次页面加载已进入 → 后续客户端导航不再重播
+      setEntered(true);
+    }, 700);
   }
 
   return (
