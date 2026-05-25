@@ -50,6 +50,21 @@ _UPLOAD_DIR = "uploads"
 _ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 _MAX_BYTES = 10 * 1024 * 1024
 
+# OpenAI 图像 API 内容审核拦截的特征串(litellm 透传 OpenAIException 文本)
+_MODERATION_MARKERS = ("moderation_blocked", "safety system", "safety_violations")
+
+
+def _is_moderation_error(err_text: str) -> bool:
+    """判断异常文本是否为 OpenAI 内容审核拦截(而非真程序/网络错误)。"""
+    low = err_text.lower()
+    return any(m in low for m in _MODERATION_MARKERS)
+
+
+def _is_timeout_error(err_text: str) -> bool:
+    """判断异常文本是否为请求超时(litellm.Timeout / connection timed out)。"""
+    low = err_text.lower()
+    return "timeout" in low or "timed out" in low
+
 
 def _save_reference_bytes(file: UploadFile, raw: bytes) -> tuple[str, str]:
     """落盘到 output/uploads/<uuid>.<ext>,返回 (相对 URL, ext)。
@@ -161,6 +176,23 @@ async def generate(
             "error": f"{type(e).__name__}: {e}",
             "elapsed_seconds": round(time.perf_counter() - started_wall, 3),
         })
+        # OpenAI 内容审核拦截:参考图/描述被判定含敏感内容。这不是程序错误,
+        # 给用户清晰可操作的提示(原始报错已落 audit log)。
+        if _is_moderation_error(str(e)):
+            raise ApiException(
+                error="content_moderation_blocked",
+                message="参考图或描述被 OpenAI 安全系统拦截(检测到敏感/成人内容),"
+                        "无法生成。请换一张更适合商业场景的参考图,或调整描述后重试。",
+                status_code=400,
+            )
+        # 超时:gpt-image-2 高保真较慢,n 大时更易触顶(已放宽到 image_timeout_seconds)。
+        if _is_timeout_error(str(e)):
+            raise ApiException(
+                error="image_generation_timeout",
+                message=f"生成超时(单图 gpt-image-2 约 60-90s,{sel.advanced.n} 张并行更久)。"
+                        "请稍后重试,或减少生成张数。",
+                status_code=504,
+            )
         raise ApiException(
             error="image_generation_failed",
             message=f"图像生成失败:{type(e).__name__}: {e}",

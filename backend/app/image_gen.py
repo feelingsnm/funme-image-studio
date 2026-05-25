@@ -42,6 +42,26 @@ def _accepts_input_fidelity(model: str) -> bool:
     return model.startswith("gpt-image-1") and "1.5" not in model
 
 
+# 瞬时错误特征串:高并发下 OpenAI 掐连接 / 超时 / 5xx,值得重试(区别于审核/4xx 永久错误)
+_TRANSIENT_MARKERS = (
+    "server disconnected",
+    "remoteprotocolerror",
+    "connection",
+    "timeout",
+    "timed out",
+    "internalservererror",
+    "503",
+    "502",
+    "overloaded",
+)
+
+
+def _is_transient_error(err_text: str) -> bool:
+    """判断异常是否为可重试的瞬时错误(连接掉线/超时/5xx),而非永久错误。"""
+    low = err_text.lower()
+    return any(m in low for m in _TRANSIENT_MARKERS)
+
+
 # ============================================================
 # 数据结构
 # ============================================================
@@ -198,7 +218,7 @@ def generate_one(
     size: str = "1024x1024",
     quality: str = "auto",
     seed: int | None = None,
-    timeout: float = 90.0,
+    timeout: float | None = None,
     reference_images: list[ReferenceFile] | None = None,
     input_fidelity: str = "high",
 ) -> tuple[bytes, float]:
@@ -212,47 +232,63 @@ def generate_one(
     seed 参数只作 audit 标记,gpt-image-1 不消费(不返 deterministic seed)。
     """
     use_model = model or settings.image_model
+    if timeout is None:
+        timeout = settings.image_timeout_seconds
     if size not in _SUPPORTED_SIZES:
         size = "1024x1024"
 
     mode = "edit" if reference_images else "gen"
+    max_attempts = max(1, settings.image_max_retries + 1)
     started = time.perf_counter()
-    try:
-        if reference_images:
-            # litellm image_edit 对 image 参数调 .read(),需 file-like 而非 tuple。
-            # 每次调用现做 fresh BytesIO(并行 N 张不能共享指针),.name 供推断格式。
-            files: list[io.BytesIO] = []
-            for fname, data, _mime in reference_images:
-                bio = io.BytesIO(data)
-                bio.name = fname
-                files.append(bio)
-            edit_kwargs: dict = dict(
-                image=files[0] if len(files) == 1 else files,
-                prompt=prompt,
-                model=use_model,
-                n=1,
-                size=size,
-                quality=quality,
-                api_key=settings.openai_api_key,
-                timeout=timeout,
-            )
-            # gpt-image-2 / 1.5 自动 high fidelity 且不接受该参数;仅旧 gpt-image-1/mini 传。
-            if _accepts_input_fidelity(use_model):
-                edit_kwargs["input_fidelity"] = input_fidelity  # 保住 logo/人脸
-            resp = litellm.image_edit(**edit_kwargs)
-        else:
-            resp = litellm.image_generation(
-                prompt=prompt,
-                model=use_model,
-                n=1,
-                size=size,
-                quality=quality,
-                api_key=settings.openai_api_key,
-                timeout=timeout,
-            )
-    except Exception as e:
-        logger.exception("image_%s failed: %s", mode, e)
-        raise
+
+    resp = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            if reference_images:
+                # litellm image_edit 对 image 参数调 .read(),需 file-like 而非 tuple。
+                # 每次尝试都现做 fresh BytesIO(.read() 消费指针,重试 / 并行都不能复用)。
+                files: list[io.BytesIO] = []
+                for fname, data, _mime in reference_images:
+                    bio = io.BytesIO(data)
+                    bio.name = fname
+                    files.append(bio)
+                edit_kwargs: dict = dict(
+                    image=files[0] if len(files) == 1 else files,
+                    prompt=prompt,
+                    model=use_model,
+                    n=1,
+                    size=size,
+                    quality=quality,
+                    api_key=settings.openai_api_key,
+                    timeout=timeout,
+                )
+                # gpt-image-2 / 1.5 自动 high fidelity 且不接受该参数;仅旧 gpt-image-1/mini 传。
+                if _accepts_input_fidelity(use_model):
+                    edit_kwargs["input_fidelity"] = input_fidelity  # 保住 logo/人脸
+                resp = litellm.image_edit(**edit_kwargs)
+            else:
+                resp = litellm.image_generation(
+                    prompt=prompt,
+                    model=use_model,
+                    n=1,
+                    size=size,
+                    quality=quality,
+                    api_key=settings.openai_api_key,
+                    timeout=timeout,
+                )
+            break  # 成功,跳出重试循环
+        except Exception as e:
+            # 瞬时错误(连接掉线/超时/5xx)且还有重试机会 → 退避后重试;否则上抛
+            if attempt < max_attempts and _is_transient_error(str(e)):
+                backoff = 2.0 * attempt
+                logger.warning(
+                    "image_%s transient error (attempt %d/%d), retry in %.0fs: %s",
+                    mode, attempt, max_attempts, backoff, e,
+                )
+                time.sleep(backoff)
+                continue
+            logger.exception("image_%s failed (attempt %d/%d): %s", mode, attempt, max_attempts, e)
+            raise
 
     # gpt-image-1 总是 b64_json
     data_items = resp.data or []
@@ -302,21 +338,24 @@ async def generate_batch(
 
     started = time.perf_counter()
 
-    # 并行 N 张 · 每张都传同一组参考图(bytes 不可变,线程安全)
-    tasks = [
-        asyncio.to_thread(
-            generate_one,
-            prompt,
-            model=use_model,
-            size=size,
-            quality=quality,
-            reference_images=reference_images,
-            input_fidelity=input_fidelity,
-        )
-        for _ in range(n)
-    ]
-    # gather + return_exceptions=False:任一失败就抛
-    results = await asyncio.gather(*tasks)
+    # 限并发:全并发(如 n=8)会让 OpenAI 掐连接且每张更慢。信号量把同时在飞的请求
+    # 压到 image_max_concurrency,超出的排队;每张内部还有瞬时错误重试(见 generate_one)。
+    sem = asyncio.Semaphore(max(1, settings.image_max_concurrency))
+
+    async def _gen_with_sem() -> tuple[bytes, float]:
+        async with sem:
+            return await asyncio.to_thread(
+                generate_one,
+                prompt,
+                model=use_model,
+                size=size,
+                quality=quality,
+                reference_images=reference_images,
+                input_fidelity=input_fidelity,
+            )
+
+    # gather + return_exceptions=False:任一(重试后仍)失败就抛(对齐 PRD §8.4 整批回滚)
+    results = await asyncio.gather(*[_gen_with_sem() for _ in range(n)])
 
     # 落盘 · Phase 4:落盘前裁到精确目标像素(自定义 WxH / preset 精确比例)
     target = resolve_target_size(aspect)

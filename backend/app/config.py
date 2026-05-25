@@ -41,6 +41,20 @@ class Settings(BaseSettings):
         description="edit 输入保真度 · low / high · 仅 gpt-image-1/mini 接受;"
                     "gpt-image-2/1.5 自动 high fidelity 忽略此值",
     )
+    image_timeout_seconds: float = Field(
+        default=180.0,
+        description="单张图 API 调用超时(秒)· gpt-image-2 高保真较慢(60-90s/张),"
+                    "n 张并行更慢,故从旧 90s 放宽到 180s,避免整批超时失败",
+    )
+    image_max_concurrency: int = Field(
+        default=4,
+        description="同时在飞的图像请求上限 · 全并发(如 n=8)会让 OpenAI 掐连接且每张更慢,"
+                    "限并发更稳。n 超过此值时分批跑",
+    )
+    image_max_retries: int = Field(
+        default=2,
+        description="单张图瞬时错误(连接掉线/超时/5xx)自动重试次数 · 不重试审核/4xx 永久错误",
+    )
 
     output_dir: str = Field(default="./output")
     log_dir: str = Field(default="./logs")
