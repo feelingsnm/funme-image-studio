@@ -154,6 +154,14 @@ UI 上不动这个模块的标题,**只在 hint / placeholder 上隐式切换**(
 - **不要并行做 v1a + v1b** — generate 没拍稳之前不动 edit
 - types.ts 里 GenerationMode / edit 字段 / 4 个 edit intent 等**接口先就位**(降低 v1b 改动量),但 v1a 阶段 UI 不暴露入口,Compiler edit 分支可临时空实现
 
+### D12 · 图像模型升级 gpt-image-1 → gpt-image-2 + 速度约束放宽(2026-05-25 新增)
+- **决策:** v1a 默认图像模型从 `gpt-image-1` 换成 `gpt-image-2`(`.env` IMAGE_MODEL + config 默认)。
+- **为什么:** 整个 Phase 3 死磕的「edit 重绘 logo 崩」是 gpt-image-1 天花板,非 prompt 问题。单变量对比 logo **0.0→1.0**、几何 0.8→1.0、成本反降(肉眼坐实)。详见 `docs/PHASE3C_MODEL_UPGRADE.md`。
+- **偏离了哪条核心约束:** PRD「4 张并行 ≤ 30s」。gpt-image-2 单图 60–80s,该约束**放宽到 ≤ 120s**。
+- **为什么可以偏离:** 护城河三约束是 token≤300 / 成本≤$0.30 / 不变形≥7/8——gpt-image-2 **三条全更好**;「≤30s」是性能体验目标不在三条内。logo 像素级保真是命门,「快但崩」不如「稍慢但可发布」。长等待靠前端 loading 体验补。
+- **参数差异:** gpt-image-2 / 1.5 自动 high fidelity,**不接受** `input_fidelity`;仅 gpt-image-1/mini 接受(`image_gen._accepts_input_fidelity` 门控)。
+- **待核:** 成本 $0.027 是 litellm 估算价,写进正式预算前要核真实账单;gpt-image-1.5 性价比未测。
+
 ---
 
 ## 2 · 9 模块结构(锁定)

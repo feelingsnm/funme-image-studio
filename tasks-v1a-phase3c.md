@@ -52,15 +52,16 @@ Phase 3b 烧了真钱跑出三条结论(数据见 `PHASE3B_VERIFICATION.md`):
 
 ## 2. 任务清单
 
-### T3c.0 · 【最高优先 · 明天第一锤】模型升级验证
-- 跑:`scripts/smoke_model_compare.py output/uploads/4a28006d037d46ca99b804f6a2b26dd4.png --prompt-file output/festival_prompt.txt --models gpt-image-1,gpt-image-2`(可加 `gpt-image-1.5`)
-- 看 gpt-image-2 的产品保真(logo / geometry / colors)是否大幅超过 gpt-image-1、逼近图二。
-- **若是 → 切模型(改动很小):**
-  - `Settings.image_model` 默认改 `gpt-image-2`(或 `gpt-image-1.5` 看性价比)
-  - `image_gen.py` 处理 `input_fidelity`:gpt-image-2 / 1.5 **不接受**该参数,只 gpt-image-1 / mini 传(逻辑见脚本 `_accepts_input_fidelity`)
-  - 成本重新标定 + 回写 PRD/CLAUDE 约束(走 decisions 流程)
-  - 真跑确认端到端 `POST /api/generate` 用新模型出图
-- **若 gpt-image-2 也不行 → 再回落到下面 T3c.1~T3c.4 的 prompt / 选最佳路线。**
+### T3c.0 · 【最高优先 · 第一锤】模型升级验证 → ✅ 完成 (2026-05-25)
+
+**结论:gpt-image-2 决定性胜出,已切换。** 详见 `docs/PHASE3C_MODEL_UPGRADE.md`。
+
+- ✅ 单变量对比:gpt-image-2 logo **0.0→1.0**、几何 0.8→1.0、成本 $0.13→$0.027,肉眼坐实非误判。
+- ✅ 切模型(`.env` + `config.py` + `image_gen.py` 加 `_accepts_input_fidelity` 门控)。
+- ✅ 143 后端单测全绿(新增 gpt-image-2 不传 input_fidelity 测试)。
+- ✅ 端到端真打 `POST /api/generate`:HTTP 200 · gpt-image-2 · token 298 · $0.0271 · 可发布图。
+- ⚠️ **遗留待办:速度退化** —— 单图 60–80s,「4 张并行 ≤30s」硬约束几乎肯定破,待用户定去留。
+- ⏭️ gpt-image-1.5 未测(本次按决定性胜出直接切),可后补对比。
 
 ### T3c.1 · 把正面约束固化进 compiler(**走严格工作流**)
 - 当 `referenceType=product` 时,compiler 输出加入「产品正面 / 居中 / 竖直 / 完整朝镜头」导演约束。

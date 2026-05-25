@@ -5,11 +5,13 @@ v1a 验收硬约束:
   - 单图成本 ≤ $0.30
   - 4 张并行墙钟 ≤ 30s
 
-模型可换:Settings.image_model(默认 gpt-image-1)。Compiler 是 provider-agnostic,
-换 Flux Kontext 等只需改本文件 + .env。
+模型可换:Settings.image_model(默认 gpt-image-2 · 2026-05-25 起,产品/logo 保真
+一步跨过 gpt-image-1 天花板,见 docs/PHASE3C_MODEL_UPGRADE.md)。Compiler 是
+provider-agnostic,换 Flux Kontext 等只需改本文件 + .env。
 
 关键:gpt-image-1 不支持 seed(我们接收 seed 参数但不传给模型,仅作 audit),
 也不支持 任意 px,只能 1024x1024 / 1024x1536 / 1536x1024 / auto。
+gpt-image-2 / 1.5 自动 high fidelity,不接受 input_fidelity(见 _accepts_input_fidelity)。
 自定义 WxH 在 Phase 4 由 Pillow 中心裁切处理。
 """
 from __future__ import annotations
@@ -29,6 +31,15 @@ from PIL import Image
 from app.config import settings
 
 logger = logging.getLogger("funme.image_gen")
+
+
+def _accepts_input_fidelity(model: str) -> bool:
+    """是否接受 input_fidelity 参数。
+
+    gpt-image-2 / gpt-image-1.5 自动以 high fidelity 处理每张输入图,API **不接受**
+    input_fidelity(传了会报错);仅 gpt-image-1 / gpt-image-1-mini 接受。
+    """
+    return model.startswith("gpt-image-1") and "1.5" not in model
 
 
 # ============================================================
@@ -215,17 +226,20 @@ def generate_one(
                 bio = io.BytesIO(data)
                 bio.name = fname
                 files.append(bio)
-            resp = litellm.image_edit(
+            edit_kwargs: dict = dict(
                 image=files[0] if len(files) == 1 else files,
                 prompt=prompt,
                 model=use_model,
                 n=1,
                 size=size,
                 quality=quality,
-                input_fidelity=input_fidelity,  # high 保住 logo/人脸,是"主体不变形"的关键
                 api_key=settings.openai_api_key,
                 timeout=timeout,
             )
+            # gpt-image-2 / 1.5 自动 high fidelity 且不接受该参数;仅旧 gpt-image-1/mini 传。
+            if _accepts_input_fidelity(use_model):
+                edit_kwargs["input_fidelity"] = input_fidelity  # 保住 logo/人脸
+            resp = litellm.image_edit(**edit_kwargs)
         else:
             resp = litellm.image_generation(
                 prompt=prompt,

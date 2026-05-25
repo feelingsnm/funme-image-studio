@@ -82,12 +82,6 @@ async def health() -> dict[str, str]:
     }
 
 
-# === T1.3 自检端点 · 故意 raise,验证 envelope 格式 ===
-@app.get("/__debug/boom")
-async def boom():
-    raise RuntimeError("intentional crash for envelope test")
-
-
 # === 静态文件 · 上传图 / 生成图通过 /output/... 直接访问 ===
 app.mount("/output", StaticFiles(directory=str(settings.output_path)), name="output")
 

@@ -49,7 +49,11 @@ def spy_litellm(monkeypatch):
 
 def test_with_reference_routes_to_image_edit(spy_litellm):
     refs = [("reference.png", b"rawbytes", "image/png")]
-    raw, cost = generate_one("a prompt", reference_images=refs, quality="medium", size="1024x1024")
+    # 钉死 gpt-image-1:该模型接受 input_fidelity,验证透传
+    raw, cost = generate_one(
+        "a prompt", model="gpt-image-1", reference_images=refs,
+        quality="medium", size="1024x1024",
+    )
 
     assert "edit" in spy_litellm and "gen" not in spy_litellm
     # 单图 → 单个 file-like(BytesIO),litellm image_edit 要求有 .read();.name 供推断格式
@@ -60,10 +64,21 @@ def test_with_reference_routes_to_image_edit(spy_litellm):
     assert img_arg.read() == b"rawbytes"
     assert spy_litellm["edit"]["prompt"] == "a prompt"
     assert spy_litellm["edit"]["quality"] == "medium"
-    # input_fidelity 默认 high(保住 logo/人脸的关键),必须透传给 image_edit
+    # input_fidelity 默认 high(保住 logo/人脸的关键),gpt-image-1 必须透传给 image_edit
     assert spy_litellm["edit"]["input_fidelity"] == "high"
     assert raw == _FAKE_PNG
     assert cost == 0.042
+
+
+def test_gpt_image_2_omits_input_fidelity(spy_litellm):
+    # gpt-image-2 自动 high fidelity,API 不接受 input_fidelity → 不能透传(传了会报错)
+    refs = [("reference.png", b"rawbytes", "image/png")]
+    generate_one("a prompt", model="gpt-image-2", reference_images=refs)
+
+    assert "edit" in spy_litellm
+    assert "input_fidelity" not in spy_litellm["edit"], \
+        "gpt-image-2 不接受 input_fidelity,传了 OpenAI 会报错"
+    assert spy_litellm["edit"]["model"] == "gpt-image-2"
 
 
 def test_multiple_references_pass_as_list(spy_litellm):

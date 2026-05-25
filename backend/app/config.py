@@ -29,14 +29,17 @@ class Settings(BaseSettings):
     cors_origins: str = Field(default="http://localhost:3000")
     log_level: str = Field(default="INFO")
 
-    image_model: str = Field(default="gpt-image-1")
+    # 2026-05-25 起默认 gpt-image-2:产品/logo 保真一步跨过 gpt-image-1 天花板
+    # (logo 0.0→1.0,见 docs/PHASE3C_MODEL_UPGRADE.md)。
+    image_model: str = Field(default="gpt-image-2")
     vision_model: str = Field(default="gpt-4o")
     image_quality: str = Field(
-        default="medium", description="gpt-image-1 出图质量 · auto / low / medium / high"
+        default="medium", description="出图质量 · auto / low / medium / high"
     )
     image_input_fidelity: str = Field(
         default="high",
-        description="gpt-image-1 edit 输入保真度 · low / high · high 保住 logo/人脸细节但更贵(~6x)",
+        description="edit 输入保真度 · low / high · 仅 gpt-image-1/mini 接受;"
+                    "gpt-image-2/1.5 自动 high fidelity 忽略此值",
     )
 
     output_dir: str = Field(default="./output")

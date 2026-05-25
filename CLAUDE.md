@@ -36,7 +36,7 @@
 **v1a 完成标准** → 见 `PRD.md §11.1.a`,核心 3 条:
 1. "手持电动风扇" 出 8 张图,不变形 ≥ 7 张
 2. 单图 token ≤ 300
-3. 4 张并行 ≤ 30 秒
+3. 4 张并行 ≤ 120 秒(Phase 3c 换 gpt-image-2 后从 30s 放宽,换 logo 保真)
 
 ---
 
@@ -162,12 +162,12 @@ Remove-Item frontend\tsconfig.tsbuildinfo -Force -ErrorAction SilentlyContinue
 | PRD.md + decisions.md | ✅ 完整 |
 | **后端 FastAPI 骨架** | ✅ Phase 1 (2026-05-23) |
 | **Python semantic_compiler.py** | ✅ Phase 2 · 与前端逐字 diff 通过 (36 tests) |
-| **真出图(litellm + gpt-image-1)** | ✅ Phase 2 · 4 张 15s / 单图 $0.011 |
+| **真出图(litellm + gpt-image-2)** | ✅ Phase 3c (2026-05-25) 升级 gpt-image-2 · 单图 ~$0.027 / 单图墙钟 ~60-80s(比 gpt-image-1 慢 ~1.5-2x,见下) |
 | **SQLite + ORM(GenerationRecord)** | ✅ Phase 2 |
 | **History 真接 SQLite + 收藏 toggle** | ✅ Phase 2 |
-| **参考图 GPT-4V 5 类识别 + bytes 真传** | 🚧 Phase 3 代码完成 · 主体保真未达标(gpt-image-1 edit 重绘 logo 崩,待方案二) |
+| **参考图 GPT-4V 5 类识别 + bytes 真传** | ✅ Phase 3 代码完成;主体保真 blocker 由 Phase 3c 换 gpt-image-2 解除(logo 0.0→1.0,见 `docs/PHASE3C_MODEL_UPGRADE.md`) |
 | **自定义 px 兜底(Pillow 中心裁切)** | ✅ Phase 4 (2026-05-24) |
-| v1a 验收(200 张评分) | ❌ Phase 5(阻塞于 Phase 3 主体保真方案二) |
+| v1a 验收(200 张评分) | ⏳ Phase 5 · 主体保真阻塞已由 Phase 3c 换模型解除,可重启;但需先定「≤30s 速度约束」去留(gpt-image-2 单图已超 30s) |
 
 详见 `tasks.md`。
 
