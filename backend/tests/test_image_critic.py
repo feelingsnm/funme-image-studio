@@ -8,7 +8,8 @@
 - constraints(preservedSubject / forbiddenChanges)注入评判 prompt
 - min_score 属性
 
-注:image_critic 仍被 scripts/smoke_model_compare.py 用作模型对比的打分器;原闭环真跑脚本已清理。
+注:image_critic 当前无业务调用者,作为独立的 vision 评判器零件保留备用
+    (原 Phase 3b agentic 闭环 + 对比脚本 smoke_model_compare 均已清理,见 git 历史)。
 """
 from __future__ import annotations
 

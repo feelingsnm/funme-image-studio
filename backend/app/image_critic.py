@@ -3,7 +3,8 @@
 为什么需要它(历史背景):
     Phase 3b 曾假设「web 端强是因为多了 agentic 闭环,模型同为 gpt-image-1」→ 据此做了本评判器。
     该假设后被证伪:根因是模型版本差,换 gpt-image-2 一步解掉 logo(见 docs/PHASE3C_MODEL_UPGRADE.md)。
-    本模块现役用途:scripts/smoke_model_compare.py 的打分器(4 维评判);亦留作未来「选最佳」零件。
+    现状:原 agentic 闭环与对比脚本 smoke_model_compare 均已清理,本模块暂无业务调用者,
+    作为独立的 vision 评判器零件保留备用(未来「选最佳」/ 二次审图可直接复用)。
 
 链路(复用 reference_analyzer 的 vision 范式):
     生成图 bytes + 原产品图 bytes + final_prompt + 关键约束
