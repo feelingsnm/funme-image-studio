@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, History } from "lucide-react";
+import { Sparkles, LayoutTemplate, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/", label: "生成", icon: Sparkles },
+  { href: "/poster", label: "海报", icon: LayoutTemplate },
   { href: "/history", label: "历史 & 收藏", icon: History },
 ];
 
