@@ -61,7 +61,7 @@
   - `backend/app/main.py`(FastAPI 实例 + `/health` 端点返回 `{status: "ok"}`)
   - `backend/app/config.py`(从 .env 读 OPENAI_API_KEY / DATABASE_URL / CORS_ORIGINS / LOG_LEVEL)
   - `backend/.env.example`
-- 验收:`uvicorn app.main:app --reload` 启动,`curl http://localhost:8000/health` 返回 200
+- 验收:`uvicorn app.main:app --reload` 启动,`curl http://localhost:8001/health` 返回 200
 
 ### T1.2 · Pydantic schema 对齐 frontend/lib/types.ts(45 分钟)
 

@@ -2,8 +2,8 @@
 <#
   Funme Image Studio v2 · 一键启动前后端
   --------------------------------------------------
-  后端:FastAPI (uvicorn)  -> http://localhost:8000
-  前端:Next.js  (dev)     -> http://localhost:3000
+  后端:FastAPI (uvicorn)  -> http://localhost:8001
+  前端:Next.js  (dev)     -> http://localhost:3001
 
   用法:
     双击  start.cmd        (推荐,自动绕过执行策略)
@@ -49,14 +49,14 @@ if (-not (Test-Path $nodeMods)) {
 }
 
 # --- 起后端(新窗口) ---
-Write-Host "[1/2] 启动后端 FastAPI (uvicorn) :8000 ..." -ForegroundColor Cyan
+Write-Host "[1/2] 启动后端 FastAPI (uvicorn) :8001 ..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList @(
     "-NoExit", "-Command",
-    "Set-Location '$backend'; & '$py' -m uvicorn app.main:app --reload --port 8000"
+    "Set-Location '$backend'; & '$py' -m uvicorn app.main:app --reload --port 8001"
 )
 
 # --- 起前端(新窗口) ---
-Write-Host "[2/2] 启动前端 Next.js (dev) :3000 ..." -ForegroundColor Cyan
+Write-Host "[2/2] 启动前端 Next.js (dev) :3001 ..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList @(
     "-NoExit", "-Command",
     "Set-Location '$frontend'; npm run dev"
@@ -65,9 +65,9 @@ Start-Process powershell -ArgumentList @(
 Start-Sleep -Seconds 2
 Write-Host ""
 Write-Host "==================================================" -ForegroundColor Green
-Write-Host "  前端(在浏览器打开这个):  http://localhost:3000" -ForegroundColor Green
-Write-Host "  后端 API:                  http://localhost:8000" -ForegroundColor DarkGreen
-Write-Host "  健康检查:                  http://localhost:8000/health" -ForegroundColor DarkGreen
+Write-Host "  前端(在浏览器打开这个):  http://localhost:3001" -ForegroundColor Green
+Write-Host "  后端 API:                  http://localhost:8001" -ForegroundColor DarkGreen
+Write-Host "  健康检查:                  http://localhost:8001/health" -ForegroundColor DarkGreen
 Write-Host "==================================================" -ForegroundColor Green
 Write-Host "  前端首次编译要等十几秒,稍候刷新即可。" -ForegroundColor Gray
 Write-Host "  两个服务在各自的新窗口运行,关窗口即停。" -ForegroundColor Gray

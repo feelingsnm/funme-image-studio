@@ -23,7 +23,7 @@ import type {
 } from "./types";
 
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") ?? "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") ?? "http://localhost:8001";
 
 /** 后端把上传图存到 /output/uploads/<uuid>.<ext>,前端展示时拼前缀 */
 export function resolveBackendUrl(path: string): string {

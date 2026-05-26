@@ -12,7 +12,7 @@ import { compilePoster } from "./compiler";
 import type { PosterGenerateRequest, PosterGenerateResponse } from "./types";
 
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") ?? "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") ?? "http://localhost:8001";
 
 // 后端 /api/poster/generate ready 后,设 NEXT_PUBLIC_POSTER_MOCK=0 走真 fetch
 const USE_MOCK = process.env.NEXT_PUBLIC_POSTER_MOCK !== "0";

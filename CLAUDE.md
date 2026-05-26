@@ -130,7 +130,7 @@
 ```powershell
 cd frontend
 npm install               # 首次
-npm run dev               # 起 dev server(localhost:3000)
+npm run dev               # 起 dev server(localhost:3001)
 npx tsc --noEmit          # 类型检查
 npm run build             # 完整生产构建
 ```
@@ -138,7 +138,7 @@ npm run build             # 完整生产构建
 ### 后端(待 Phase 1 建)
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 

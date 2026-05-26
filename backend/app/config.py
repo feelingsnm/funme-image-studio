@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     openai_api_key: str = Field(default="", description="litellm 透传给 OpenAI")
     database_url: str = Field(default="sqlite:///./funme.db")
-    cors_origins: str = Field(default="http://localhost:3000")
+    cors_origins: str = Field(default="http://localhost:3001")
     log_level: str = Field(default="INFO")
 
     # 2026-05-25 起默认 gpt-image-2:产品/logo 保真一步跨过 gpt-image-1 天花板
