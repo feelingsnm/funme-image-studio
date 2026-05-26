@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Star, ArrowLeft, Clock, Sparkles } from "lucide-react";
+import { Star, ArrowLeft, Clock, Sparkles, LayoutTemplate, Trash2, Check, X } from "lucide-react";
 import { TopNav } from "@/components/shell/top-nav";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { getHistory, toggleFavorite } from "@/lib/mock-api";
+import { getHistory, toggleFavorite, deleteHistoryItem } from "@/lib/mock-api";
 import type { HistoryItem } from "@/lib/types";
+import type { PosterSelection } from "@/lib/poster/types";
 
 export default function HistoryPage() {
   const [items, setItems] = useState<HistoryItem[]>([]);
@@ -35,6 +36,19 @@ export default function HistoryPage() {
     );
   }
 
+  async function handleDelete(id: string) {
+    // 乐观删除:先记下,失败再回滚
+    const prev = items;
+    setItems((cur) => cur.filter((it) => it.id !== id));
+    try {
+      await deleteHistoryItem({ id });
+    } catch (e) {
+      console.error("删除失败", e);
+      setItems(prev); // 回滚
+      alert("删除失败,请重试");
+    }
+  }
+
   const total = items.length;
   const favCount = items.filter((i) => i.isFavorited).length;
 
@@ -56,7 +70,7 @@ export default function HistoryPage() {
                 <span className="text-gold-glow">收藏</span>
               </h1>
               <p className="mt-1.5 text-sm text-muted">
-                每次生成自动归档 · 后端 SQLite 存储 · 点 ⭐ 收藏可置顶
+                生成图与海报自动归档 · 后端 SQLite 存储 · 点 ⭐ 收藏可置顶
               </p>
               <div className="mt-3 flex items-center gap-3 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5">
@@ -88,7 +102,12 @@ export default function HistoryPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {items.map((item) => (
-              <HistoryCard key={item.id} item={item} onToggleFav={handleFav} />
+              <HistoryCard
+                key={item.id}
+                item={item}
+                onToggleFav={handleFav}
+                onDelete={handleDelete}
+              />
             ))}
           </div>
         )}
@@ -98,18 +117,24 @@ export default function HistoryPage() {
 }
 
 // ============================================================
-// 历史卡片
+// 历史卡片 · 按 type 区分 generate / poster
 // ============================================================
 
 function HistoryCard({
   item,
   onToggleFav,
+  onDelete,
 }: {
   item: HistoryItem;
   onToggleFav: (id: string, current: boolean) => void;
+  onDelete: (id: string) => void;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const n = item.images.length;
   const gridCols = n === 1 ? "grid-cols-1" : "grid-cols-2";
+  const isPoster = item.type === "poster";
+  // poster 记录的 selection 实为 PosterSelection(后端原样回传)
+  const posterSel = item.selection as unknown as PosterSelection;
 
   return (
     <article className="glass rounded-2xl overflow-hidden flex flex-col">
@@ -133,26 +158,74 @@ function HistoryCard({
       {/* 元信息 */}
       <div className="p-4 space-y-2.5 flex-1">
         <div className="flex items-center justify-between">
-          <Badge variant="brand">{item.selection.intent}</Badge>
-          <button
-            type="button"
-            onClick={() => onToggleFav(item.id, item.isFavorited)}
-            className={cn(
-              "rounded-md p-1.5 transition-colors",
-              item.isFavorited
-                ? "text-brand hover:text-gold-100"
-                : "text-muted hover:text-gold-200"
+          {isPoster ? (
+            <Badge variant="brand">
+              <LayoutTemplate className="h-3 w-3 mr-1" />
+              海报
+            </Badge>
+          ) : (
+            <Badge variant="brand">{item.selection.intent}</Badge>
+          )}
+          <div className="flex items-center gap-0.5">
+            {confirming ? (
+              // 两步确认 · 防误删
+              <>
+                <span className="text-xs text-red-300/90 mr-0.5">删除?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirming(false);
+                    onDelete(item.id);
+                  }}
+                  className="rounded-md p-1.5 text-red-300 hover:text-red-200 hover:bg-red-500/10 transition-colors"
+                  title="确认删除"
+                >
+                  <Check className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  className="rounded-md p-1.5 text-muted hover:text-gold-200 transition-colors"
+                  title="取消"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onToggleFav(item.id, item.isFavorited)}
+                  className={cn(
+                    "rounded-md p-1.5 transition-colors",
+                    item.isFavorited
+                      ? "text-brand hover:text-gold-100"
+                      : "text-muted hover:text-gold-200"
+                  )}
+                  title={item.isFavorited ? "取消收藏" : "收藏"}
+                >
+                  <Star className={cn("h-4 w-4", item.isFavorited && "fill-current")} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  className="rounded-md p-1.5 text-muted hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                  title="删除"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
             )}
-            title={item.isFavorited ? "取消收藏" : "收藏"}
-          >
-            <Star className={cn("h-4 w-4", item.isFavorited && "fill-current")} />
-          </button>
+          </div>
         </div>
+        {isPoster && posterSel.headline ? (
+          <div className="text-sm text-gold-100/90 line-clamp-1">{posterSel.headline}</div>
+        ) : null}
         <div className="text-xs text-muted font-mono">
           {new Date(item.createdAt).toLocaleString("zh-CN")}
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <Badge variant="default">{item.selection.aspect}</Badge>
+          <Badge variant="default">{isPoster ? posterSel.format : item.selection.aspect}</Badge>
           <span className="text-muted">
             {item.images.length} 张 · <span className="text-gold-200/80">${item.costUsd.toFixed(2)}</span>
           </span>
@@ -203,7 +276,7 @@ function EmptyState({ favOnly }: { favOnly: boolean }) {
         <div className="text-xs text-muted/70 leading-relaxed">
           {favOnly
             ? "在历史里点 ⭐ 把喜欢的归档到收藏夹"
-            : "回到工作台,上传产品图 → 选模块 → 点生成,这里会自动累积"}
+            : "回到工作台,生成图或做海报,这里会自动累积"}
         </div>
       </div>
       <Link

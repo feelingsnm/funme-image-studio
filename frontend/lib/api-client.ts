@@ -12,6 +12,7 @@ import { ApiError } from "./types";
 import type {
   AnalyzeReferenceResponse,
   ApiErrorEnvelope,
+  DeleteHistoryItemResponse,
   GeneratedImage,
   GenerateRequest,
   GenerateResponse,
@@ -155,6 +156,16 @@ export async function toggleFavoriteApi(
   if (!resp.ok) return parseError(resp);
   const data = (await resp.json()) as HistoryItem;
   return resolveHistoryItem(data);
+}
+
+export async function deleteHistoryItemApi(
+  id: string
+): Promise<DeleteHistoryItemResponse> {
+  const resp = await fetch(`${API_BASE}/api/history/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!resp.ok) return parseError(resp);
+  return (await resp.json()) as DeleteHistoryItemResponse;
 }
 
 // ============================================================

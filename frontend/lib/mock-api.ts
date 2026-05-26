@@ -7,17 +7,21 @@
  *   getHistory(params)         · 真 fetch → GET  /api/history
  *   saveGeneration(req)        · 退化为 noop · 后端 generate router 已自动落库;
  *                                返回值 id = lastResponse.requestId(= DB record_id)
- *   toggleFavorite(req)        · 真 fetch → POST /api/history/{id}/favorite
+ *   toggleFavorite(req)        · 真 fetch → POST   /api/history/{id}/favorite
+ *   deleteHistoryItem(req)     · 真 fetch → DELETE /api/history/{id}(连带删磁盘图片)
  */
 
 import {
   analyzeReferenceApi,
+  deleteHistoryItemApi,
   generateApi,
   getHistoryApi,
   toggleFavoriteApi,
 } from "./api-client";
 import type {
   AnalyzeReferenceResponse,
+  DeleteHistoryItemRequest,
+  DeleteHistoryItemResponse,
   GenerateRequest,
   GenerateResponse,
   GetHistoryParams,
@@ -96,4 +100,14 @@ export async function toggleFavorite(
   req: ToggleFavoriteRequest
 ): Promise<HistoryItem> {
   return toggleFavoriteApi(req);
+}
+
+/**
+ * deleteHistoryItem · 真 fetch → DELETE /api/history/{id}
+ * 后端连同磁盘上的结果图 / 上传图一并删除。
+ */
+export async function deleteHistoryItem(
+  req: DeleteHistoryItemRequest
+): Promise<DeleteHistoryItemResponse> {
+  return deleteHistoryItemApi(req.id);
 }

@@ -370,6 +370,12 @@ export interface HistoryItem {
   id: string;
   /** 生成时间 ISO */
   createdAt: string;
+  /**
+   * 记录类型 · generate(9 模块)/ poster(海报板块,见 lib/poster)
+   * 缺省视为 generate(兼容历史旧数据)。poster 项的 selection 实为 PosterSelection,
+   * 历史页按 type 分支渲染。
+   */
+  type?: "generate" | "poster";
   /** 完整 selection 快照(可重放) */
   selection: ModuleSelection;
   /** 编译结果快照 */
@@ -406,6 +412,16 @@ export interface SaveGenerationRequest {
 export interface ToggleFavoriteRequest {
   id: string;
   favorited: boolean;
+}
+
+/** DELETE /api/history/:id · 删除一条历史记录(连同磁盘上的图片文件) */
+export interface DeleteHistoryItemRequest {
+  id: string;
+}
+
+export interface DeleteHistoryItemResponse {
+  id: string;
+  deleted: boolean;
 }
 
 // ============================================================

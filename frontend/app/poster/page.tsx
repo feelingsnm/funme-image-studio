@@ -1,17 +1,12 @@
 "use client";
 /**
- * 海报板块 · UI 原型(字段边做边定)
+ * 海报板块 · 营销海报工作区
  *
- * ⚠️ 原型阶段:出图是 mock —— 点「生成海报」展示的是已真跑出来的 gpt-image-2 成品图
- *    (public/poster-demo-h|v.png),用来确认「填要素 → 出成品海报」的体验与字段。
- *    真接后端 /api/poster/generate 在契约确定后再做。
+ * 产品图 + 文案要素 → gpt-image-2 image_edit 一步出成品海报。
+ * 契约 lib/poster/types.ts · 编译 lib/poster/compiler.ts · 出图 lib/poster/api.ts
  *
  * 本页用本地 state,刻意不接 9 模块的 zustand store,避免污染现有「生成」流程。
- *
- * 设计取舍:
- *  - 卖点图标交给 AI 按语义自动生成(成品海报里的图标本就是模型画的,UI 不再指定图标)
- *  - 商标 logo 交给模型融合 —— 模型负责放置 + 调色融入海报光影(纯程序精贴会因色差突兀)。
- *    代价:logo 非像素级,prompt 引导「融合色彩、保留文字形状」尽量减少改形改字。
+ * 出图默认走 mock(api.ts · 后端 /api/poster/generate ready 后切真);UI 与数据流一致。
  */
 import { useState, useMemo, useRef } from "react";
 import { TopNav } from "@/components/shell/top-nav";
@@ -19,93 +14,75 @@ import { Section } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Input } from "@/components/ui/input";
-import { ChipPicker, type ChipOption } from "@/components/ui/chip-picker";
+import { ChipPicker } from "@/components/ui/chip-picker";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   Upload, Loader2, Plus, Trash2, Sparkles, Download, Star, RefreshCw,
-  ImageOff, Wand2, User, FlaskConical, X, BadgeCheck,
+  ImageOff, Wand2, User, FlaskConical, X, BadgeCheck, AlertCircle,
 } from "lucide-react";
+import { compilePoster } from "@/lib/poster/compiler";
+import { generatePoster } from "@/lib/poster/api";
+import { SCENE_PRESETS } from "@/lib/poster/presets";
+import type {
+  PosterSelection, PosterFeature, PosterFormat, PosterCorner, PosterGenerateResponse,
+} from "@/lib/poster/types";
 
-type Corner = "tl" | "tr" | "bl" | "br";
-const CORNER_LABEL: Record<Corner, string> = { tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" };
-
-// 场景 preset(phraseEn 直接拼进 image_edit prompt)
-const SCENE_PRESETS: ChipOption[] = [
-  { id: "coachella", labelZh: "Coachella 音乐节", phraseEn: "a vibrant Coachella music festival at golden-hour sunset with a big crowd, palm trees, a stage and a ferris wheel" },
-  { id: "beach", labelZh: "阳光海滩", phraseEn: "a bright sunny tropical beach with turquoise water and soft sand" },
-  { id: "city-night", labelZh: "城市夜景", phraseEn: "a neon-lit city street at night with warm bokeh lights" },
-  { id: "studio", labelZh: "纯色棚拍", phraseEn: "a clean studio backdrop with a soft warm gradient and gentle shadows" },
-];
-
-interface Feature {
-  title: string;
-  sub: string;
-}
-
-const DEFAULT_FEATURES: Feature[] = [
+const DEFAULT_FEATURES: PosterFeature[] = [
   { title: "POWERFUL AIRFLOW", sub: "Oversized blades" },
   { title: "10000mAh BATTERY", sub: "53H runtime" },
   { title: "4 SPEEDS", sub: "Custom cool" },
   { title: "POWER BANK", sub: "On the go" },
 ];
 
-function estimateTokens(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.round(words * 1.33);
-}
-
 export default function PosterPage() {
+  const [productFile, setProductFile] = useState<File | null>(null);
   const [productPreview, setProductPreview] = useState<string | null>(null);
-  const [format, setFormat] = useState<"16:9" | "9:16">("16:9");
+  const [format, setFormat] = useState<PosterFormat>("16:9");
   const [scene, setScene] = useState<string>(SCENE_PRESETS[0].phraseEn);
   const [withPerson, setWithPerson] = useState(false);
   const [headline, setHeadline] = useState("POWERFUL WIND.");
   const [subheadline, setSubheadline] = useState("Stay Cool. Stay Wild.");
   const [badge, setBadge] = useState("COACHELLA READY");
   const [logoEnabled, setLogoEnabled] = useState(false);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [logoCorner, setLogoCorner] = useState<Corner>("tl");
-  const [features, setFeatures] = useState<Feature[]>(DEFAULT_FEATURES);
+  const [logoCorner, setLogoCorner] = useState<PosterCorner>("tl");
+  const [features, setFeatures] = useState<PosterFeature[]>(DEFAULT_FEATURES);
 
   const [generating, setGenerating] = useState(false);
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [result, setResult] = useState<PosterGenerateResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const prompt = useMemo(() => {
-    const layout = format === "16:9" ? "horizontal" : "vertical";
-    const parts: string[] = [];
-    parts.push(`Design a ${layout} advertising poster for the product shown.`);
-    parts.push("Keep the product EXACTLY as shown — same shape, logo and any on-device display must stay sharp and unchanged.");
-    if (withPerson) parts.push("A model holds the product naturally in the scene.");
-    if (scene) parts.push(`Background: ${scene}.`);
-    if (headline.trim()) parts.push(`Bold headline text: "${headline.trim()}".`);
-    if (subheadline.trim()) parts.push(`A script-style subtitle: "${subheadline.trim()}".`);
-    const feats = features.filter((f) => f.title.trim());
-    if (feats.length) {
-      const list = feats.map((f) => (f.sub.trim() ? `"${f.title.trim()}" (${f.sub.trim()})` : `"${f.title.trim()}"`)).join(", ");
-      parts.push(`A row of clean, consistent minimal line icons — each auto-matched to its label: ${list}.`);
-    }
-    if (badge.trim()) parts.push(`A round stamp badge reading "${badge.trim()}".`);
-    if (logoEnabled && logoPreview) {
-      parts.push(
-        `Composite the provided brand logo at the ${CORNER_LABEL[logoCorner]} corner — ` +
-        "blend its colors and lighting to match the poster, but keep its text and shape clearly recognizable."
-      );
-    }
-    parts.push("Commercial poster layout, crisp legible typography, high contrast.");
-    return parts.join(" ");
-  }, [format, scene, withPerson, headline, subheadline, features, badge, logoEnabled, logoPreview, logoCorner]);
+  const selection: PosterSelection = useMemo(
+    () => ({ format, scene, withPerson, headline, subheadline, badge, logoEnabled, logoCorner, features }),
+    [format, scene, withPerson, headline, subheadline, badge, logoEnabled, logoCorner, features]
+  );
+  const compiled = useMemo(() => compilePoster(selection), [selection]);
 
-  function handleGenerate() {
+  async function handleGenerate() {
+    if (!productFile) {
+      setError("请先上传产品图");
+      return;
+    }
     setGenerating(true);
-    setResultUrl(null);
-    setTimeout(() => {
-      setResultUrl(format === "16:9" ? "/poster-demo-h.png" : "/poster-demo-v.png");
+    setError(null);
+    setResult(null);
+    try {
+      const res = await generatePoster({
+        selection,
+        productImage: productFile,
+        logoImage: logoEnabled ? logoFile ?? undefined : undefined,
+      });
+      setResult(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "生成失败");
+    } finally {
       setGenerating(false);
-    }, 1600);
+    }
   }
 
-  function updateFeature(idx: number, patch: Partial<Feature>) {
+  function updateFeature(idx: number, patch: Partial<PosterFeature>) {
     setFeatures((prev) => prev.map((f, i) => (i === idx ? { ...f, ...patch } : f)));
   }
 
@@ -116,7 +93,7 @@ export default function PosterPage() {
         <div className="mb-5 flex items-center gap-2.5 rounded-xl glass-inset border border-gold-700/40 px-4 py-2.5 text-xs text-muted">
           <FlaskConical className="h-3.5 w-3.5 text-brand/80 shrink-0" />
           <span>
-            <span className="text-gold-200">UI 原型</span> · 出图为 mock(展示已真跑的 gpt-image-2 成品图)。字段确定后再接后端真出图。
+            <span className="text-gold-200">海报工作区</span> · 出图默认 mock(展示已真跑的 gpt-image-2 成品图);后端就绪后设 NEXT_PUBLIC_POSTER_MOCK=0 切真出图。
           </span>
         </div>
 
@@ -132,18 +109,16 @@ export default function PosterPage() {
               </p>
             </div>
 
-            {/* A · 产品图 */}
             <Section step="A" title="产品图" description="做 image_edit 的底图 · 保住 logo / 屏显不变">
               <ImageDrop
                 preview={productPreview}
-                onPreview={setProductPreview}
+                onPick={(f, p) => { setProductFile(f); setProductPreview(p); }}
                 title="拖拽产品图到此处"
                 hint="或点击上传 · 干净产品图最佳 · JPG / PNG / WebP"
                 readyText="产品图已就绪 · 作为底图保持原样"
               />
             </Section>
 
-            {/* B · 版式 & 场景 */}
             <Section step="B" title="版式 & 场景" description="决定画幅比例与海报背景氛围">
               <div className="space-y-4">
                 <Field label="版式">
@@ -169,7 +144,6 @@ export default function PosterPage() {
               </div>
             </Section>
 
-            {/* C · 文案 */}
             <Section step="C" title="文案" description="标题 / 副标语 / 徽章 / 商标 · 模型直接画进海报">
               <div className="space-y-4">
                 <Field label="主标题" hint="可写两行,用逗号或换行分隔">
@@ -193,7 +167,10 @@ export default function PosterPage() {
                     {logoEnabled && (
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-3">
-                          <LogoDrop preview={logoPreview} onPreview={setLogoPreview} />
+                          <LogoDrop
+                            preview={logoPreview}
+                            onPick={(f, p) => { setLogoFile(f); setLogoPreview(p); }}
+                          />
                           <div>
                             <div className="mb-1 text-[11px] text-muted/70">叠放位置</div>
                             <Segmented
@@ -221,7 +198,6 @@ export default function PosterPage() {
               </div>
             </Section>
 
-            {/* D · 卖点列表 */}
             <Section
               step="D"
               title="卖点列表"
@@ -254,12 +230,18 @@ export default function PosterPage() {
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
               {generating ? "正在合成海报…" : "生成海报"}
             </Button>
+            {error && (
+              <div className="flex items-center gap-2 text-xs text-danger">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                {error}
+              </div>
+            )}
           </div>
 
           {/* 右:预览 + 导演指令 */}
           <aside className="xl:sticky xl:top-20 xl:self-start space-y-4">
-            <ResultPanel format={format} generating={generating} resultUrl={resultUrl} productMissing={!productPreview} />
-            <PromptPreview prompt={prompt} />
+            <ResultPanel format={format} generating={generating} result={result} productMissing={!productFile} />
+            <PromptPreview prompt={compiled.finalPrompt} tokens={compiled.estimatedTokens} />
           </aside>
         </div>
       </main>
@@ -283,13 +265,13 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 // ============================================================
-// 产品图上传(大 · 本地预览)
+// 产品图上传(大 · 本地预览 + 回传 File)
 // ============================================================
 function ImageDrop({
-  preview, onPreview, title, hint, readyText,
+  preview, onPick, title, hint, readyText,
 }: {
   preview: string | null;
-  onPreview: (url: string | null) => void;
+  onPick: (file: File | null, preview: string | null) => void;
   title: string;
   hint: string;
   readyText: string;
@@ -300,7 +282,7 @@ function ImageDrop({
   function handleFile(file: File) {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return;
     const reader = new FileReader();
-    reader.onload = (e) => onPreview(e.target?.result as string);
+    reader.onload = (e) => onPick(file, e.target?.result as string);
     reader.readAsDataURL(file);
   }
 
@@ -313,7 +295,7 @@ function ImageDrop({
         </div>
         <div className="space-y-2">
           <div className="text-sm text-gold-100">{readyText}</div>
-          <Button variant="secondary" size="sm" onClick={() => onPreview(null)}>
+          <Button variant="secondary" size="sm" onClick={() => onPick(null, null)}>
             <RefreshCw className="h-3.5 w-3.5" />
             换一张
           </Button>
@@ -347,15 +329,20 @@ function ImageDrop({
 }
 
 // ============================================================
-// 商标上传(小方块 · 本地预览)
+// 商标上传(小方块 · 本地预览 + 回传 File)
 // ============================================================
-function LogoDrop({ preview, onPreview }: { preview: string | null; onPreview: (url: string | null) => void }) {
+function LogoDrop({
+  preview, onPick,
+}: {
+  preview: string | null;
+  onPick: (file: File | null, preview: string | null) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleFile(file: File) {
-    if (!/^image\/(jpeg|png|webp|svg\+xml)$/.test(file.type)) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return;
     const reader = new FileReader();
-    reader.onload = (e) => onPreview(e.target?.result as string);
+    reader.onload = (e) => onPick(file, e.target?.result as string);
     reader.readAsDataURL(file);
   }
 
@@ -366,7 +353,7 @@ function LogoDrop({ preview, onPreview }: { preview: string | null; onPreview: (
         <img src={preview} alt="商标" className="h-full w-full object-contain" />
         <button
           type="button"
-          onClick={() => onPreview(null)}
+          onClick={() => onPick(null, null)}
           title="移除商标"
           className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-danger/90 text-white shadow hover:bg-danger"
         >
@@ -386,7 +373,7 @@ function LogoDrop({ preview, onPreview }: { preview: string | null; onPreview: (
       >
         <Plus className="h-5 w-5" />
       </button>
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" className="hidden"
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
     </>
   );
@@ -398,8 +385,8 @@ function LogoDrop({ preview, onPreview }: { preview: string | null; onPreview: (
 function FeatureRow({
   feature, onChange, onRemove,
 }: {
-  feature: Feature;
-  onChange: (patch: Partial<Feature>) => void;
+  feature: PosterFeature;
+  onChange: (patch: Partial<PosterFeature>) => void;
   onRemove: () => void;
 }) {
   return (
@@ -423,14 +410,15 @@ function FeatureRow({
 // 结果面板
 // ============================================================
 function ResultPanel({
-  format, generating, resultUrl, productMissing,
+  format, generating, result, productMissing,
 }: {
-  format: "16:9" | "9:16";
+  format: PosterFormat;
   generating: boolean;
-  resultUrl: string | null;
+  result: PosterGenerateResponse | null;
   productMissing: boolean;
 }) {
   const frame = format === "16:9" ? "aspect-[3/2] w-full" : "aspect-[2/3] max-w-[360px] mx-auto w-full";
+  const url = result?.images[0]?.url ?? null;
 
   return (
     <div className="glass flex min-h-[calc(100vh-14rem)] flex-col rounded-2xl p-5">
@@ -449,14 +437,16 @@ function ResultPanel({
               <div className="text-xs text-muted/70">大标题 + 卖点排版 + 徽章一次画出 · 真出图约 90s</div>
             </div>
           </div>
-        ) : resultUrl ? (
+        ) : url ? (
           <div className="w-full space-y-4">
             <div className={cn("relative overflow-hidden rounded-xl glass-inset", frame)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={resultUrl} alt="海报" className="absolute inset-0 h-full w-full object-contain" />
+              <img src={url} alt="海报" className="absolute inset-0 h-full w-full object-contain" />
             </div>
             <div className="flex items-center justify-between text-xs text-muted">
-              <span className="font-mono">{format} · ~90s · ~$0.03</span>
+              <span className="font-mono">
+                {format} · {result ? `${result.elapsedSeconds.toFixed(0)}s · $${result.costUsd.toFixed(3)}` : ""}
+              </span>
               <div className="flex items-center gap-1.5">
                 <Button variant="ghost" size="sm"><Star className="h-3.5 w-3.5" />收藏</Button>
                 <Button variant="secondary" size="sm"><Download className="h-3.5 w-3.5" />下载</Button>
@@ -488,8 +478,7 @@ function ResultPanel({
 // ============================================================
 // 导演指令预览(呼应项目「≤300 token」理念)
 // ============================================================
-function PromptPreview({ prompt }: { prompt: string }) {
-  const tokens = estimateTokens(prompt);
+function PromptPreview({ prompt, tokens }: { prompt: string; tokens: number }) {
   const over = tokens > 300;
   return (
     <div className="glass rounded-2xl p-4">

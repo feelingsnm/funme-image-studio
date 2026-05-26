@@ -52,6 +52,10 @@ class GenerationRecord(Base):
     reference_image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     parent_image_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     mode: Mapped[str] = mapped_column(String(16), nullable=False, default="generate")
+    # 海报板块(D13)· 区分 generate / poster;列名 type,属性 record_type(避开 builtin)
+    record_type: Mapped[str] = mapped_column(
+        "type", String(16), nullable=False, default="generate", index=True
+    )
 
     def __repr__(self) -> str:
         return (

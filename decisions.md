@@ -162,6 +162,17 @@ UI 上不动这个模块的标题,**只在 hint / placeholder 上隐式切换**(
 - **参数差异:** gpt-image-2 / 1.5 自动 high fidelity,**不接受** `input_fidelity`;仅 gpt-image-1/mini 接受(`image_gen._accepts_input_fidelity` 门控)。
 - **待核:** 成本 $0.027 是 litellm 估算价,写进正式预算前要核真实账单;gpt-image-1.5 性价比未测。
 
+### D13 · 营销海报独立板块(2026-05-26 新增)
+- **决策:** 新增独立「**海报**」板块(导航 `生成 / 海报 / 历史&收藏`)。产品图 + 文案要素 → `gpt-image-2` `image_edit` **一步出成品营销海报**(大标题 / 卖点列表 / 徽章 / 商标),对标用户手上两张标准答案海报。
+- **独立契约:** 新建 `frontend/lib/poster/types.ts::PosterSelection`,**不并入**锁定的 9 模块 `ModuleSelection`(海报要素与 9 模块差异过大,硬并会污染 generate 流程)。复用现有 `image_edit` 链路与 `output/` 落盘。
+- **字段:** 产品图(底图)/ 版式(16:9,9:16)/ 场景(preset+自定义)/ 带人物 / 主标题·副标语·徽章 / 商标 logo(开关默认关 + 四角位置)/ 卖点列表(2–4 项,只填文字,图标由 AI 按语义生成)。
+- **logo 子决策:** 商标交给**模型融合**(进 prompt + 作附加参考图),**不程序精贴** —— 色差大时精贴是生硬方块,色彩/光影融合只有模型能做。真跑验证:gpt-image-2 放对角、文字形状保留、自动调色融入(非像素级,可接受)。prompt 引导「blend colors and lighting, keep text and shape recognizable」。
+- **偏离了哪条:** **D11**「不要并行做 v1a + v1b,generate 没拍稳前不动 edit」—— 海报用 `image_edit`(edit 能力),等于把 edit 提前。**§9 已记录在案。**
+- **为什么可偏离:** ① 独立板块,工程隔离,不动现有 generate 9 模块;② gpt-image-2 已真跑验证一步出成品海报(文字/卖点/徽章 medium 档清晰,logo 模型融合),见 `docs/PHASE3C_MODEL_UPGRADE.md` 同源结论 + `backend/scripts/probe_poster.py`;③ 用户真实需求,对标已有标准答案。
+- **速度/成本:** 沿用 D12 放宽(medium 档 ~90s / ~$0.03,单图)。
+- **历史&收藏:** 海报记录加 `type` 区分(`generate` / `poster`),共用历史页。
+- **不写过满承诺(D10):** logo 融合 / 文字排版均为「≥ 经验证概率」,不写绝对保真。
+
 ---
 
 ## 2 · 9 模块结构(锁定)
@@ -336,6 +347,17 @@ v2 的 9 个模块**中文名是这 9 个,字段名是这 9 个**。**禁止**�
 3. 同步更新本文件,加 `## 9 · 已经偏离的决策` 章节记录在案
 
 不要悄悄改代码偏离决策 — 这正是 v1 崩盘的方式。
+
+---
+
+## 9 · 已经偏离的决策(按 §8 记录)
+
+### 9.1 · D11「edit 留 v1b」→ 海报板块提前用 edit(2026-05-26)
+- **偏离的决策:** D11 —— generate 没拍稳前不动 edit,edit 能力留 v1b/v1c。
+- **偏离形式:** 新增独立「海报」板块,用 `image_edit` 一步出成品营销海报。完整方案见 **D13**。
+- **为什么:** ① 海报是工程隔离的独立板块,不动现有 generate 9 模块流程;② gpt-image-2 真跑验证一步出成品海报(文字/卖点/徽章 medium 档清晰,logo 模型融合),见 `backend/scripts/probe_poster.py`;③ 用户真实需求,对标手上两张标准答案海报。
+- **影响范围控制:** 不改 `ModuleSelection` / 9 模块流程;海报走独立 `PosterSelection` 契约 + 独立 router。
+- **v1a 收尾不受阻:** generate 的 200 张验收(Phase 5)与海报板块并行推进,互不阻塞。
 
 ---
 
