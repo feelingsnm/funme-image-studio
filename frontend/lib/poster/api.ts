@@ -2,8 +2,8 @@
  * 海报 API · 对接后端 POST /api/poster/generate(multipart/form-data)
  *
  * 函数签名锁定,与后端 schema 对齐(对齐项目 D1/D8:组件零改动)。
- * 后端 endpoint ready 前默认走 mock(返回已真跑的 demo 海报);
- * 设环境变量 NEXT_PUBLIC_POSTER_MOCK=0 切真 fetch。
+ * 默认走真实后端;仅在演示或无 API Key 开发时显式设置
+ * NEXT_PUBLIC_POSTER_MOCK=1,返回仓库内的虚构品牌示例海报。
  */
 import { ApiError } from "@/lib/types";
 import type { ApiErrorEnvelope } from "@/lib/types";
@@ -14,8 +14,7 @@ import type { PosterGenerateRequest, PosterGenerateResponse } from "./types";
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") ?? "http://localhost:8001";
 
-// 后端 /api/poster/generate ready 后,设 NEXT_PUBLIC_POSTER_MOCK=0 走真 fetch
-const USE_MOCK = process.env.NEXT_PUBLIC_POSTER_MOCK !== "0";
+const USE_MOCK = process.env.NEXT_PUBLIC_POSTER_MOCK === "1";
 
 async function mockGeneratePoster(
   req: PosterGenerateRequest

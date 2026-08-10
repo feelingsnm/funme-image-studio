@@ -143,7 +143,7 @@ export function compileSelection(sel: ModuleSelection): CompiledPrompt {
     : baseOpening;
 
   const productSection = buildProductSection(sel, intentId);
-  const momentSection = buildMomentSection(sel, intentId);
+  const momentSection = buildMomentSection(sel);
   // subject 仅在 hasPerson=false 时省略;ecom_clean intent 不再强制丢弃
   const subjectSection = !sel.subject.hasPerson ? "" : buildSubjectSection(sel);
   const sceneSection = buildSceneSection(sel);
@@ -374,7 +374,7 @@ function stripNoPrefix(s: string): string {
   return stripped;
 }
 
-function buildMomentSection(sel: ModuleSelection, _intentId: GenerateIntentId): string {
+function buildMomentSection(sel: ModuleSelection): string {
   // moment 仅在 hasPerson=false(无主体)时省略,intent 不再强制丢弃
   if (!sel.subject.hasPerson) return "";
   if (!sel.moment) return "";

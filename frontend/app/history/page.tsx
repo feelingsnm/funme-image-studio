@@ -17,7 +17,6 @@ export default function HistoryPage() {
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
     getHistory({ favoritedOnly: favOnly, pageSize: 50 }).then((r) => {
       if (alive) {
         setItems(r.items);
@@ -28,6 +27,11 @@ export default function HistoryPage() {
       alive = false;
     };
   }, [favOnly]);
+
+  function handleFavOnlyChange(checked: boolean) {
+    setLoading(true);
+    setFavOnly(checked);
+  }
 
   async function handleFav(id: string, current: boolean) {
     await toggleFavorite({ id, favorited: !current });
@@ -89,7 +93,7 @@ export default function HistoryPage() {
             <div className="flex items-center gap-2.5 glass-inset rounded-xl px-3 py-2">
               <Star className={cn("h-3.5 w-3.5", favOnly ? "text-brand fill-current" : "text-muted")} />
               <span className="text-sm text-fg/85">仅看收藏</span>
-              <Switch checked={favOnly} onCheckedChange={setFavOnly} />
+              <Switch checked={favOnly} onCheckedChange={handleFavOnlyChange} />
             </div>
           </div>
         </section>

@@ -34,17 +34,6 @@ export function ReferenceLockCard() {
   const setReferenceLock = useGenerateStore((s) => s.setReferenceLock);
   const resetReferenceLock = useGenerateStore((s) => s.resetReferenceLock);
 
-  // 缩略图优先用本地上传的 File(object URL,秒出),不必等后端原图(可能几 MB)走网络下载
-  const [previewUrl, setPreviewUrl] = useState<string>("");
-  useEffect(() => {
-    if (lock.imageFile instanceof File) {
-      const url = URL.createObjectURL(lock.imageFile);
-      setPreviewUrl(url);
-      return () => URL.revokeObjectURL(url);
-    }
-    setPreviewUrl(lock.imageUrl);
-  }, [lock.imageFile, lock.imageUrl]);
-
   if (!lock.imageUrl) return null;
 
   const refType: ReferenceType = lock.referenceType ?? "product";
@@ -61,12 +50,14 @@ export function ReferenceLockCard() {
         {/* 参考图缩略图 · 完整可见,不裁切 */}
         <div className="relative h-40 w-40 shrink-0 rounded-xl overflow-hidden glass-inset p-1.5">
           <div className="relative h-full w-full">
-            <Image
-              src={previewUrl || lock.imageUrl}
-              alt="参考图"
-              fill
-              className="object-contain"
-              unoptimized
+            <ReferenceThumbnail
+              key={
+                lock.imageFile instanceof File
+                  ? `${lock.imageFile.name}-${lock.imageFile.size}-${lock.imageFile.lastModified}`
+                  : lock.imageUrl
+              }
+              file={lock.imageFile instanceof File ? lock.imageFile : undefined}
+              fallbackUrl={lock.imageUrl}
             />
           </div>
         </div>
@@ -156,6 +147,32 @@ export function ReferenceLockCard() {
         />
       </div>
     </div>
+  );
+}
+
+function ReferenceThumbnail({
+  file,
+  fallbackUrl,
+}: {
+  file?: File;
+  fallbackUrl: string;
+}) {
+  // 组件按文件 key 重建,初始化时创建 URL,卸载时释放;避免 effect 内同步 setState。
+  const [objectUrl] = useState(() => (file ? URL.createObjectURL(file) : ""));
+
+  useEffect(() => {
+    if (!objectUrl) return;
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [objectUrl]);
+
+  return (
+    <Image
+      src={objectUrl || fallbackUrl}
+      alt="参考图"
+      fill
+      className="object-contain"
+      unoptimized
+    />
   );
 }
 

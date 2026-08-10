@@ -1,0 +1,33 @@
+name: Feature request
+description: Propose a focused improvement to the open-source project
+title: "[Feature]: "
+labels: [enhancement, needs-triage]
+body:
+  - type: checkboxes
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues and the roadmap.
+          required: true
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What contributor or user problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposed solution
+      description: Describe the smallest useful solution and its alternatives.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: OSS value
+      description: How would this help users, maintainers, integrations or reusable image-generation workflows?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Compatibility and cost
+      description: Note API, migration, privacy, provider or runtime-cost implications.
