@@ -1,5 +1,10 @@
 # Funme Image Studio
 
+[![CI](https://github.com/feelingsnm/funme-image-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/feelingsnm/funme-image-studio/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/feelingsnm/funme-image-studio/actions/workflows/codeql.yml/badge.svg)](https://github.com/feelingsnm/funme-image-studio/actions/workflows/codeql.yml)
+[![GitHub release](https://img.shields.io/github/v/release/feelingsnm/funme-image-studio)](https://github.com/feelingsnm/funme-image-studio/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 [中文说明](docs/README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Governance](GOVERNANCE.md) · [Security](SECURITY.md)
 
 Funme Image Studio is an open-source, reference-image-driven AI image workflow. It turns visual direction into short, inspectable prompts, preserves source-image intent through image editing, and keeps the generation pipeline testable from UI selection to backend execution.

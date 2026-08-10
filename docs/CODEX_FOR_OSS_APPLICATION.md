@@ -12,10 +12,10 @@ This is a maintainer checklist and drafting aid, not a claim of eligibility or a
 - [x] Code of conduct and public governance model
 - [x] Automated tests that do not require paid credentials
 - [x] CI, dependency updates and CodeQL configuration
-- [ ] Public GitHub repository on the maintainer's public profile
-- [ ] Default branch renamed or merged to `main`
+- [x] Public GitHub repository on the maintainer's public profile
+- [x] Default branch renamed or merged to `main`
 - [ ] Repository description, topics and social preview configured
-- [ ] `v0.1.0` release with release notes
+- [x] `v0.1.0` release with release notes
 
 ### Maintenance and adoption evidence
 
