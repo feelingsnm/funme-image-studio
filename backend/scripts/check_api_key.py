@@ -20,7 +20,7 @@ def main() -> int:
     if not key or key == "sk-xxx":
         print("[FAIL] backend/.env 里 OPENAI_API_KEY 没填,或还是占位 sk-xxx")
         return 1
-    print(f"[INFO] key prefix: {key[:8]}... (length={len(key)})")
+    print("[INFO] OPENAI_API_KEY is configured; validating access without logging it.")
     print("[INFO] 调一次 gpt-4o-mini 验证 key 能通 (~$0.0001) ...")
 
     try:
@@ -31,7 +31,7 @@ def main() -> int:
             api_key=key,
         )
     except Exception as e:
-        print(f"[FAIL] 调用失败:{type(e).__name__}: {e}")
+        print(f"[FAIL] API validation request failed: {type(e).__name__}")
         return 1
 
     answer = resp.choices[0].message.content
